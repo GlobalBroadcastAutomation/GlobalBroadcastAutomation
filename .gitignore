@@ -1,0 +1,23 @@
+﻿# Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Bb]in/
+[Oo]bj/
+publish/
+logs/
+TestAssets/
+
+# User-specific & backup files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.bak
+*.tmp
+*.pdb
+
+# Bundled native binaries (distribute in release package)
+libvlc/
