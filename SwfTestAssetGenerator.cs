@@ -14,10 +14,23 @@ namespace GlobalBroadcastAutomation.Phase0
     {
         public static string EnsureTestAssets(out string logoSwf, out string tickerSwf, out string graphicSwf, out string corruptSwf)
         {
-            string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TestAssets");
-            if (!Directory.Exists(dir))
+            string dir;
+            try
             {
-                Directory.CreateDirectory(dir);
+                dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TestAssets");
+                if (!Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+            }
+            catch
+            {
+                dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlobalBroadcastingUnit", "TestAssets");
+                try
+                {
+                    if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                }
+                catch { }
             }
 
             logoSwf = Path.Combine(dir, "sample_logo.swf");
@@ -25,10 +38,14 @@ namespace GlobalBroadcastAutomation.Phase0
             graphicSwf = Path.Combine(dir, "sample_graphic.swf");
             corruptSwf = Path.Combine(dir, "corrupt_bad_file.swf");
 
-            if (!File.Exists(logoSwf)) GenerateLogoSwf(logoSwf);
-            if (!File.Exists(tickerSwf)) GenerateTickerSwf(tickerSwf);
-            if (!File.Exists(graphicSwf)) GenerateGraphicSwf(graphicSwf);
-            if (!File.Exists(corruptSwf)) File.WriteAllBytes(corruptSwf, new byte[] { 0x46, 0x57, 0x53, 0x08, 0xFF, 0x00, 0x00 }); // Truncated FWS
+            try
+            {
+                if (!File.Exists(logoSwf)) GenerateLogoSwf(logoSwf);
+                if (!File.Exists(tickerSwf)) GenerateTickerSwf(tickerSwf);
+                if (!File.Exists(graphicSwf)) GenerateGraphicSwf(graphicSwf);
+                if (!File.Exists(corruptSwf)) File.WriteAllBytes(corruptSwf, new byte[] { 0x46, 0x57, 0x53, 0x08, 0xFF, 0x00, 0x00 }); // Truncated FWS
+            }
+            catch { }
 
             Logger.Info("TEST-ASSETS", "Verified binary SWF test assets in: " + dir);
             return dir;

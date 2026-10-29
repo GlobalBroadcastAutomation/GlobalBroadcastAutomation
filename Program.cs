@@ -45,17 +45,25 @@ namespace GlobalBroadcastAutomation.Phase0
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
-            // Hardware License Check (Offline Anti-Piracy Protection)
-            if (!autoTest && !HardwareLicenseManager.IsLicensed())
+            try
             {
-                if (!HardwareLicenseManager.PromptActivationDialog())
+                // Hardware License Check (Offline Anti-Piracy Protection)
+                if (!autoTest && !HardwareLicenseManager.IsLicensed())
                 {
-                    // User cancelled activation or closed window
-                    return;
+                    if (!HardwareLicenseManager.PromptActivationDialog())
+                    {
+                        // User cancelled activation or closed window
+                        return;
+                    }
                 }
-            }
 
-            Application.Run(new MainForm(autoTest));
+                Application.Run(new MainForm(autoTest));
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("STARTUP-FATAL", "Fatal error during startup", ex);
+                MessageBox.Show("Global Broadcasting Unit encountered an issue:\r\n\r\n" + ex.Message + "\r\n\r\n" + (ex.InnerException != null ? ex.InnerException.Message : ""), "Startup Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
     }
 }

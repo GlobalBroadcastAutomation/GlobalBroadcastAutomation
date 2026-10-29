@@ -20,15 +20,37 @@ namespace GlobalBroadcastAutomation.Phase0
 
         public static void Initialize()
         {
-            _logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
-            if (!Directory.Exists(_logDir))
+            try
             {
-                Directory.CreateDirectory(_logDir);
+                _logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
+                if (!Directory.Exists(_logDir))
+                {
+                    Directory.CreateDirectory(_logDir);
+                }
+            }
+            catch
+            {
+                try
+                {
+                    _logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlobalBroadcastingUnit", "logs");
+                    if (!Directory.Exists(_logDir))
+                    {
+                        Directory.CreateDirectory(_logDir);
+                    }
+                }
+                catch { }
             }
 
-            _logFilePath = Path.Combine(_logDir, "phase0_poc.log");
-            Info("SYSTEM", "=== Global Broadcast Automation Phase 0 PoC Started ===");
-            Info("SYSTEM", string.Format("OS: {0} ({1}-bit process)", Environment.OSVersion, IntPtr.Size * 8));
+            try
+            {
+                if (!string.IsNullOrEmpty(_logDir))
+                {
+                    _logFilePath = Path.Combine(_logDir, "playout.log");
+                    Info("SYSTEM", "=== Global Broadcast Automation Started ===");
+                    Info("SYSTEM", string.Format("OS: {0} ({1}-bit process)", Environment.OSVersion, IntPtr.Size * 8));
+                }
+            }
+            catch { }
         }
 
         public static void Info(string category, string message)
