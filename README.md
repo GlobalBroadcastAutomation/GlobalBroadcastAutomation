@@ -2,4 +2,4 @@
 
 Some source files and deployment instructions were removed for privacy. Use the current beta for evaluation.
 
-﻿# Global Broadcast Automation
+# Global Broadcast Automation & Remote Control Unit

@@ -1,4 +1,6 @@
+using Microsoft.Win32;
 using System;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -10,6 +12,43 @@ using System.Windows.Forms;
 
 namespace GlobalBroadcastAutomation.Phase0
 {
+    internal static class Gruvbox
+    {
+        // User-Specified Clean Color Palette
+        public static readonly Color MainBg = Color.FromArgb(18, 18, 18);          // #121212 - Application background
+        public static readonly Color PanelBg = Color.FromArgb(30, 30, 30);         // #1E1E1E - Sections and control panels
+        public static readonly Color Border = Color.FromArgb(52, 52, 52);          // #343434 - Borders, input fields and secondary buttons
+        public static readonly Color IvoryText = Color.FromArgb(232, 227, 216);    // #E8E3D8 - Text, labels and icons
+        public static readonly Color OrangeAccent = Color.FromArgb(255, 138, 61);   // #FF8A3D - Active toggles, playback and highlights
+        public static readonly Color OrangeHover = Color.FromArgb(232, 117, 46);   // #E8752E - Darker orange for hover and pressed states
+        public static readonly Color SecondaryText = Color.FromArgb(167, 161, 150);// #A7A196 - Subtitles and less important labels
+        public static readonly Color TimelineTrack = Color.FromArgb(65, 65, 65);   // #414141 - Unplayed timeline and slider tracks
+        public static readonly Color SuccessStatus = Color.FromArgb(165, 173, 85); // #A5AD55 - Status indicators and license details
+        public static readonly Color WarningReset = Color.FromArgb(255, 69, 69);   // #FF4545 - Reset buttons and warning actions
+
+        // Compatibility aliases for legacy Gruvbox properties
+        public static readonly Color Bg0 = Color.FromArgb(18, 18, 18);
+        public static readonly Color Bg1 = Color.FromArgb(30, 30, 30);
+        public static readonly Color Bg2 = Color.FromArgb(22, 22, 22);
+        public static readonly Color Bg3 = Color.FromArgb(52, 52, 52);
+        public static readonly Color BgHover = Color.FromArgb(44, 44, 44);
+
+        public static readonly Color Fg0 = Color.FromArgb(232, 227, 216);
+        public static readonly Color FgMuted = Color.FromArgb(167, 161, 150);
+
+        public static readonly Color Orange = Color.FromArgb(255, 138, 61);
+        public static readonly Color Green = Color.FromArgb(165, 173, 85);
+        public static readonly Color Red = Color.FromArgb(255, 69, 69);
+        public static readonly Color Aqua = Color.FromArgb(232, 227, 216);
+        public static readonly Color Yellow = Color.FromArgb(255, 138, 61);
+        public static readonly Color Blue = Color.FromArgb(52, 52, 52);
+        public static readonly Color Purple = Color.FromArgb(52, 52, 52);
+        public static readonly Color Sec1Header = Color.FromArgb(30, 30, 30);
+        public static readonly Color Sec2Header = Color.FromArgb(30, 30, 30);
+        public static readonly Color Sec3Header = Color.FromArgb(30, 30, 30);
+        public static readonly Color Sec4Header = Color.FromArgb(30, 30, 30);
+    }
+
     public class PlayoutProgressBar : Control
     {
         private float _position;
@@ -81,13 +120,14 @@ namespace GlobalBroadcastAutomation.Phase0
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.Clear(Parent != null ? Parent.BackColor : Color.FromArgb(24, 28, 36));
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.Clear(Parent != null ? Parent.BackColor : Gruvbox.PanelBg);
 
             int trackH = 4;
             int trackY = (Height - trackH) / 2;
             int totalW = Width;
 
-            using (var bgBrush = new SolidBrush(Color.FromArgb(50, 60, 75)))
+            using (var bgBrush = new SolidBrush(Gruvbox.TimelineTrack))
             {
                 g.FillRectangle(bgBrush, 0, trackY, totalW, trackH);
             }
@@ -95,13 +135,13 @@ namespace GlobalBroadcastAutomation.Phase0
             int fillW = (int)Math.Round(totalW * _position);
             if (fillW > 0)
             {
-                using (var fillBrush = new SolidBrush(Color.FromArgb(235, 45, 60)))
+                using (var fillBrush = new SolidBrush(Gruvbox.OrangeAccent))
                 {
                     g.FillRectangle(fillBrush, 0, trackY, fillW, trackH);
                 }
             }
 
-            int handleR = 5;
+            int handleR = 6;
             int handleX = Math.Max(handleR, Math.Min(totalW - handleR, fillW));
             int handleY = Height / 2;
             using (var handleBrush = new SolidBrush(Color.White))
@@ -111,8 +151,238 @@ namespace GlobalBroadcastAutomation.Phase0
         }
     }
 
+    public class ModernToggleSwitch : CheckBox
+    {
+        private bool _isHovered;
+
+        public ModernToggleSwitch()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            Size = new Size(38, 20);
+            Cursor = Cursors.Hand;
+            Text = string.Empty;
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            _isHovered = true;
+            Invalidate();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _isHovered = false;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+
+            Color parentBg = Parent != null ? Parent.BackColor : Gruvbox.PanelBg;
+            g.Clear(parentBg);
+
+            int w = Width;
+            int h = Height;
+
+            Color trackColor = Checked
+                ? (_isHovered ? Gruvbox.OrangeHover : Gruvbox.OrangeAccent)
+                : (_isHovered ? Color.FromArgb(70, 70, 70) : Gruvbox.TimelineTrack);
+
+            using (var brush = new SolidBrush(trackColor))
+            using (var path = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                int arcD = h - 1;
+                path.AddArc(0, 0, arcD, arcD, 90, 180);
+                path.AddArc(w - arcD - 1, 0, arcD, arcD, 270, 180);
+                path.CloseFigure();
+                g.FillPath(brush, path);
+            }
+
+            int knobD = h - 6;
+            int knobX = Checked ? (w - knobD - 3) : 3;
+            int knobY = 3;
+
+            using (var knobBrush = new SolidBrush(Color.White))
+            {
+                g.FillEllipse(knobBrush, knobX, knobY, knobD, knobD);
+            }
+        }
+    }
+
+    public class ModernSlider : Control
+    {
+        private int _value = 50;
+        private int _minimum = 0;
+        private int _maximum = 100;
+        private bool _isDragging;
+
+        public event EventHandler ValueChanged;
+
+        public int Minimum
+        {
+            get { return _minimum; }
+            set { _minimum = value; Invalidate(); }
+        }
+
+        public int Maximum
+        {
+            get { return _maximum; }
+            set { _maximum = value; Invalidate(); }
+        }
+
+        public int Value
+        {
+            get { return _value; }
+            set
+            {
+                int clamped = Math.Max(_minimum, Math.Min(_maximum, value));
+                if (_value != clamped)
+                {
+                    _value = clamped;
+                    Invalidate();
+                    var h = ValueChanged;
+                    if (h != null) h(this, EventArgs.Empty);
+                }
+            }
+        }
+
+        public ModernSlider()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            Height = 16;
+            Cursor = Cursors.Hand;
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left)
+            {
+                _isDragging = true;
+                UpdateFromMouse(e.X);
+            }
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (_isDragging && e.Button == MouseButtons.Left)
+            {
+                UpdateFromMouse(e.X);
+            }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (_isDragging)
+            {
+                _isDragging = false;
+                UpdateFromMouse(e.X);
+            }
+        }
+
+        private void UpdateFromMouse(int mouseX)
+        {
+            if (Width <= 0 || _maximum <= _minimum) return;
+            float fraction = (float)mouseX / (float)Width;
+            fraction = Math.Max(0.0f, Math.Min(1.0f, fraction));
+            Value = _minimum + (int)Math.Round(fraction * (_maximum - _minimum));
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            Color parentBg = Parent != null ? Parent.BackColor : Gruvbox.PanelBg;
+            g.Clear(parentBg);
+
+            int trackH = 4;
+            int trackY = (Height - trackH) / 2;
+            int totalW = Width;
+
+            using (var trackBrush = new SolidBrush(Gruvbox.TimelineTrack))
+            {
+                g.FillRectangle(trackBrush, 0, trackY, totalW, trackH);
+            }
+
+            float fraction = _maximum > _minimum ? (float)(_value - _minimum) / (float)(_maximum - _minimum) : 0f;
+            int fillW = (int)Math.Round(totalW * fraction);
+            if (fillW > 0)
+            {
+                using (var fillBrush = new SolidBrush(Gruvbox.OrangeAccent))
+                {
+                    g.FillRectangle(fillBrush, 0, trackY, fillW, trackH);
+                }
+            }
+
+            int knobR = 6;
+            int knobX = Math.Max(knobR, Math.Min(totalW - knobR, fillW));
+            int knobY = Height / 2;
+            using (var knobBrush = new SolidBrush(Color.White))
+            {
+                g.FillEllipse(knobBrush, knobX - knobR, knobY - knobR, knobR * 2, knobR * 2);
+            }
+        }
+    }
+
+    public class CircularIconButton : Button
+    {
+        private bool _isHovered;
+        public Color AccentColor = Gruvbox.OrangeAccent;
+        public Color HoverColor = Gruvbox.OrangeHover;
+
+        public CircularIconButton()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            Cursor = Cursors.Hand;
+            Size = new Size(42, 42);
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _isHovered = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _isHovered = false; Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            Color parentBg = Parent != null ? Parent.BackColor : Gruvbox.PanelBg;
+            g.Clear(parentBg);
+
+            int d = Math.Min(Width, Height) - 2;
+            int x = (Width - d) / 2;
+            int y = (Height - d) / 2;
+
+            using (var brush = new SolidBrush(_isHovered ? HoverColor : AccentColor))
+            {
+                g.FillEllipse(brush, x, y, d, d);
+            }
+
+            if (Image != null)
+            {
+                int imgX = (Width - Image.Width) / 2;
+                int imgY = (Height - Image.Height) / 2;
+                g.DrawImage(Image, imgX, imgY, Image.Width, Image.Height);
+            }
+        }
+    }
+
     public class MainForm : Form
     {
+                [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        private static extern uint SetThreadExecutionState(uint esFlags);
+
+        private const uint ES_CONTINUOUS = 0x80000000;
+        private const uint ES_SYSTEM_REQUIRED = 0x00000001;
+        private const uint ES_DISPLAY_REQUIRED = 0x00000002;
+        private const uint ES_AWAYMODE_REQUIRED = 0x00000040;
+
         [DllImport("user32.dll")]
         private static extern uint GetGuiResources(IntPtr hProcess, uint uiFlags);
 
@@ -139,6 +409,7 @@ namespace GlobalBroadcastAutomation.Phase0
         private readonly FolderPlayoutController _logoController;
         private readonly FolderPlayoutController _tickerController;
         private readonly FolderPlayoutController _graphicController;
+        private readonly SwfOverlaySlot _nowPlayingSlot;
         private readonly PlayoutConfiguration _config;
 
         private readonly string _defaultLogoSwf;
@@ -153,6 +424,8 @@ namespace GlobalBroadcastAutomation.Phase0
         private Label _lblOnAir;
         private Label _lblClock;
         private Label _lblPerfMetrics;
+        private Label _lblTopLicense;
+        private Action _layoutTopRightHeader;
 
         // Section 1: Media
         private CheckBox _chkAutoMedia;
@@ -169,7 +442,10 @@ namespace GlobalBroadcastAutomation.Phase0
         private Button _btnNext;
         private PlayoutProgressBar _progressBar;
         private Label _lblPlaybackTime;
-        private TrackBar _trackVolume;
+        private ModernSlider _trackVolume;
+        private Label _lblOnAirTitle;
+        private ModernToggleSwitch _swCleanMode;
+        private ModernToggleSwitch _swLayoutMode;
         private Label _lblVolumePercent;
 
         // Section 3: Ads Playout & Scheduling
@@ -199,7 +475,7 @@ namespace GlobalBroadcastAutomation.Phase0
         private Button _btnAdNext;
         private PlayoutProgressBar _adProgressBar;
         private Label _lblAdPlaybackTime;
-        private TrackBar _trackAdVolume;
+        private ModernSlider _trackAdVolume;
         private Label _lblAdVolumePercent;
         private Label _lblAdCurrentInfo;
 
@@ -214,10 +490,53 @@ namespace GlobalBroadcastAutomation.Phase0
         private long _lastTimerTickStopwatchTimestamp = 0;
         private bool _isTimerRunning = true;
 
-        private ToolTip _toolTip;
+        private ToolTip _toolTip = new ToolTip();
         private RadioButton _radCleanBroadcastMode;
         private RadioButton _radLayoutEditMode;
-        private TextBox _txtLogs;
+        private CheckBox _chkNowPlayingEnabled;
+        private CheckBox _chkMediaShuffle;
+        private NumericUpDown _numNowPlayingInterval;
+        private NumericUpDown _numNowPlayingDuration;
+        private NumericUpDown _numNowPlayingTextPercent;
+        private Button _btnPreviewNowPlaying;
+        private Button _btnPreviewUpNext;
+        private Button _btnResetNowPlaying;
+        private Label _lblNowPlayingStatus;
+        private bool _hasTriggeredUpNextForCurrentTrack;
+        private Label _lblStatusStrip;
+        private Label _lblRemoteUrl;
+        private Button _btnUnlockRemote;
+        private Button _btnCopyRemote;
+        private Button _btnOpenRemote;
+        private Button _btnChangePassword;
+        private Label _lblSection4License;
+        private class CollapsibleSectionInfo
+        {
+            public GroupBox Box;
+            public Panel HeaderPanel;
+            public Label ArrowLabel;
+            public Label TitleLabel;
+            public Label HintLabel;
+            public string Title;
+            public int ExpandedHeight;
+            public bool IsExpanded = true;
+            public int TargetHeight;
+            public System.Windows.Forms.Timer AnimTimer;
+            public List<Control> Children = new List<Control>();
+        }
+
+        private readonly List<CollapsibleSectionInfo> _collapsibleSections = new List<CollapsibleSectionInfo>();
+        private GroupBox _grpVideoRef;
+        private GroupBox _grpSwfRef;
+        private GroupBox _grpAdsRef;
+        private GroupBox _grpSection4Ref;
+
+        private bool _isRemoteUrlUnlocked = false;
+        private Button _btnToggleAutoStartup;
+        private WebRemoteServer _webRemoteServer;
+        private string _lastAlertMessage = string.Empty;
+        private double _latestCpuPercent = 0.0;
+        private double _latestWorkingSetMb = 0.0;
         private bool _suppressEditorBarEvents;
         private bool _isInitializing = true;
         private long _pendingResumeTimeMs = 0;
@@ -242,6 +561,7 @@ namespace GlobalBroadcastAutomation.Phase0
         public SwfOverlaySlot LogoSlot { get { return _logoSlot; } }
         public SwfOverlaySlot TickerSlot { get { return _tickerSlot; } }
         public SwfOverlaySlot GraphicSlot { get { return _graphicSlot; } }
+        public SwfOverlaySlot NowPlayingSlot { get { return _nowPlayingSlot; } }
         public BroadcastOutputForm OutputForm { get { return _outputForm; } }
         public LibVlcVideoEngine VideoEngine { get { return _videoEngine; } }
         public FolderPlayoutController MediaController { get { return _mediaController; } }
@@ -249,16 +569,21 @@ namespace GlobalBroadcastAutomation.Phase0
         public MainForm(bool autoTestMode = false)
         {
             _autoTestMode = autoTestMode;
+            try
+            {
+                SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED | ES_AWAYMODE_REQUIRED);
+            }
+            catch { }
             _currentProcess = Process.GetCurrentProcess();
             _lastCpuTime = _currentProcess.TotalProcessorTime;
             _lastCpuSampleWall = DateTime.UtcNow;
 
             Text = "Global Broadcast Automation — Playout Engine & Layout Editor";
-            Size = new Size(990, 890);
+            Size = new Size(1060, 920);
             StartPosition = FormStartPosition.Manual;
             Location = new Point(16, 16);
-            BackColor = Color.FromArgb(24, 28, 36);
-            ForeColor = Color.FromArgb(235, 240, 248);
+            BackColor = Gruvbox.Bg0;
+            ForeColor = Gruvbox.Fg0;
             Font = new Font("Segoe UI", 9.0f, FontStyle.Regular);
 
             _runtimeReport = SwfRuntimeVerifier.InspectSystem();
@@ -292,8 +617,23 @@ namespace GlobalBroadcastAutomation.Phase0
             _logoSlot = new SwfOverlaySlot("Logo", OverlayPositionPreset.TopRight);
             _tickerSlot = new SwfOverlaySlot("Ticker", OverlayPositionPreset.BottomCenter);
             _graphicSlot = new SwfOverlaySlot("Graphic", OverlayPositionPreset.TopLeft);
+            _nowPlayingSlot = new SwfOverlaySlot("NowPlaying", OverlayPositionPreset.Custom)
+            {
+                IsCustomRenderSlot = true,
+                CustomBaseWidth = 460.0f,
+                CustomBaseHeight = 70.0f,
+                CustomX = _config.NowPlayingCustomX > 0 ? _config.NowPlayingCustomX : 60,
+                CustomY = _config.NowPlayingCustomY > 0 ? _config.NowPlayingCustomY : 80,
+                ScalePercent = _config.NowPlayingScalePercent > 0 ? _config.NowPlayingScalePercent : 100.0f,
+                Enabled = _config.NowPlayingEnabled
+            };
 
-            _outputForm = new BroadcastOutputForm(_logoSlot, _tickerSlot, _graphicSlot);
+            _outputForm = new BroadcastOutputForm(_logoSlot, _tickerSlot, _graphicSlot, _nowPlayingSlot);
+            _outputForm.ConfigureNowPlaying(
+                _config.NowPlayingEnabled,
+                _config.NowPlayingIntervalMinutes,
+                _config.NowPlayingDurationSeconds,
+                _config.NowPlayingTextPercent > 0 ? _config.NowPlayingTextPercent : 100);
             _outputForm.OverlayInteractionUpdated += (s, e) =>
             {
                 if (_isInitializing) return;
@@ -481,14 +821,65 @@ namespace GlobalBroadcastAutomation.Phase0
                 PlayMediaFileSafe(filePath);
             };
 
+            _mediaController.ClearRequested += () =>
+            {
+                if (InvokeRequired)
+                {
+                    BeginInvoke(new Action<List<string>, int>(HandleMediaPlaylistUpdated), new List<string>(), -1);
+                    return;
+                }
+                HandleMediaPlaylistUpdated(new List<string>(), -1);
+            };
+
             _mediaController.StatusChanged += (status) =>
             {
                 if (InvokeRequired)
                 {
-                    BeginInvoke(new Action<string>(s => { if (_lblMediaStatus != null) _lblMediaStatus.Text = s; }), status);
+                    BeginInvoke(new Action<string>(s =>
+                    {
+                        if (_lblMediaStatus != null)
+                        {
+                            if (_chkAutoMedia != null && !_chkAutoMedia.Checked)
+                            {
+                                string curPath = NormalizeDirectoryPath(_config.MediaFolderPath);
+                                if (string.IsNullOrEmpty(curPath) || !Directory.Exists(curPath))
+                                {
+                                    _lblMediaStatus.Text = "No folder configured";
+                                }
+                                else
+                                {
+                                    _lblMediaStatus.Text = "Media Playout Disabled (Toggle Switch OFF)";
+                                }
+                                _lblMediaStatus.ForeColor = Gruvbox.SecondaryText;
+                            }
+                            else
+                            {
+                                _lblMediaStatus.Text = s;
+                            }
+                        }
+                    }), status);
                     return;
                 }
-                if (_lblMediaStatus != null) _lblMediaStatus.Text = status;
+                if (_lblMediaStatus != null)
+                {
+                    if (_chkAutoMedia != null && !_chkAutoMedia.Checked)
+                    {
+                        string curPath = NormalizeDirectoryPath(_config.MediaFolderPath);
+                        if (string.IsNullOrEmpty(curPath) || !Directory.Exists(curPath))
+                        {
+                            _lblMediaStatus.Text = "No folder configured";
+                        }
+                        else
+                        {
+                            _lblMediaStatus.Text = "Media Playout Disabled (Toggle Switch OFF)";
+                        }
+                        _lblMediaStatus.ForeColor = Gruvbox.SecondaryText;
+                    }
+                    else
+                    {
+                        _lblMediaStatus.Text = status;
+                    }
+                }
             };
 
             _videoEngine.MediaEnded += (s, e) =>
@@ -703,26 +1094,19 @@ namespace GlobalBroadcastAutomation.Phase0
             {
                 if (InvokeRequired)
                 {
-                    BeginInvoke(new Action<List<string>, int>((l, i) =>
-                    {
-                        if (_lblMediaStatus != null)
-                        {
-                            string cur = (i >= 0 && i < l.Count) ? Path.GetFileName(l[i]) : "None";
-                            _lblMediaStatus.Text = string.Format("Media {0}/{1}: {2}", i + 1, l.Count, cur);
-                        }
-                    }), list, idx);
+                    BeginInvoke(new Action<List<string>, int>(HandleMediaPlaylistUpdated), list, idx);
                     return;
                 }
-                if (_lblMediaStatus != null)
-                {
-                    string cur = (idx >= 0 && idx < list.Count) ? Path.GetFileName(list[idx]) : "None";
-                    _lblMediaStatus.Text = string.Format("Media {0}/{1}: {2}", idx + 1, list.Count, cur);
-                }
+                HandleMediaPlaylistUpdated(list, idx);
             };
         }
 
         private void HandleMediaEndedThreadSafe()
         {
+            if (_chkAutoMedia != null && !_chkAutoMedia.Checked)
+            {
+                return;
+            }
             _pendingResumeTimeMs = 0;
             _pendingResumeFilePath = null;
             _config.MediaPlaybackTimeMs = 0;
@@ -738,7 +1122,7 @@ namespace GlobalBroadcastAutomation.Phase0
             {
                 _mediaController.PlayNext();
             }
-            else if (!string.IsNullOrEmpty(_videoEngine.CurrentFilePath))
+            else if (!string.IsNullOrEmpty(_videoEngine.CurrentFilePath) && File.Exists(_videoEngine.CurrentFilePath))
             {
                 _videoEngine.LoadAndPlay(_videoEngine.CurrentFilePath, true);
             }
@@ -747,20 +1131,36 @@ namespace GlobalBroadcastAutomation.Phase0
         private void HandleAdEndedThreadSafe()
         {
             if (!_isAdBreakActive) return;
-            Logger.Info("PLAYOUT-ADS", string.Format("Ad {0}/{1} finished natural playback (EOF).", _currentAdBreakIndex, _currentAdBreakTargetCount));
-            OnAdInBreakFinished();
+            Logger.Info("PLAYOUT-ADS", string.Format("Ad {0}/{1} reached EOF; draining audio buffer so speech is not cut off.", _currentAdBreakIndex, _currentAdBreakTargetCount));
+            var drainTimer = new System.Windows.Forms.Timer { Interval = 400 };
+            drainTimer.Tick += (s, e) =>
+            {
+                drainTimer.Stop();
+                drainTimer.Dispose();
+                OnAdInBreakFinished();
+            };
+            drainTimer.Start();
         }
 
         private void PlayAdFileSafe(string filePath)
         {
+            if (!_config.AdsEnabled)
+            {
+                Logger.Info("PLAYOUT-ADS", "Ads are disabled. Ignoring play request.");
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath) && _adsController != null)
+            {
+                _adsController.SelectFile(filePath);
+            }
+
             if (_isAdBreakActive)
             {
                 PlayAdFileInBreak(filePath);
             }
-            else
-            {
-                StartAdBreak(1);
-            }
+            // When an ad break is NOT active, selecting a file only prepares it in the controller.
+            // Ads will ONLY play when scheduled by the timer or triggered by the user.
         }
 
         private void StopAdAction()
@@ -772,6 +1172,7 @@ namespace GlobalBroadcastAutomation.Phase0
             }
 
             Logger.Info("PLAYOUT-ADS", "Stop Ad clicked: stopping active ad, cancelling ad break, and restoring regular program.");
+            AdProofOfPlayLogger.RecordAdEnd(false);
             AdRecoveryManager.Clear();
             FinishAdBreak();
             if (_adProgressBar != null) _adProgressBar.Position = 0;
@@ -780,6 +1181,18 @@ namespace GlobalBroadcastAutomation.Phase0
 
         private void StartAdBreak(int requestedAdCount)
         {
+            if (!_config.AdsEnabled)
+            {
+                Logger.Info("PLAYOUT-ADS", "Ads are disabled. Ignoring ad break request.");
+                return;
+            }
+
+            if (_isInitializing)
+            {
+                Logger.Info("PLAYOUT-ADS", "System is initializing. Ignoring ad break request.");
+                return;
+            }
+
             if (_isAdBreakActive)
             {
                 Logger.Info("PLAYOUT-ADS", "Ad break is already in progress. Ignoring duplicate start request.");
@@ -798,11 +1211,12 @@ namespace GlobalBroadcastAutomation.Phase0
             _currentAdBreakIndex = 0;
             _adConsecutiveFailureCount = 0;
 
-            // 1. Pause regular media if playing, preserving its exact playback position and timeline
+            // 1. Instantly silence and pause regular media synchronously to prevent any audio bleed or overlap
             if (_videoEngine != null && _videoEngine.IsPlaying)
             {
+                _videoEngine.Mute();
                 _videoEngine.Pause();
-                Logger.Info("PLAYOUT-ADS", string.Format("Paused regular media '{0}' at {1:mm\\:ss} for ad break.",
+                Logger.Info("PLAYOUT-ADS", string.Format("Muted & paused regular media '{0}' at {1:mm\\:ss} for ad break.",
                     Path.GetFileName(_videoEngine.CurrentFilePath),
                     TimeSpan.FromMilliseconds(_videoEngine.GetTimeMs())));
             }
@@ -834,7 +1248,7 @@ namespace GlobalBroadcastAutomation.Phase0
             };
             AdRecoveryManager.SaveCheckpoint(initialCheckpoint);
 
-            // 4. Begin first ad in the break
+            // 4. Begin first ad in the break immediately
             AdvanceToNextAdInBreak();
         }
 
@@ -890,6 +1304,13 @@ namespace GlobalBroadcastAutomation.Phase0
                 return;
             }
 
+            // Immediately ensure regular media is muted and paused
+            if (_videoEngine != null && _videoEngine.IsPlaying)
+            {
+                _videoEngine.Mute();
+                _videoEngine.Pause();
+            }
+
             _currentAdFilePath = adFilePath;
             _config.LastPlayedAdFile = adFilePath;
             if (_adsController != null)
@@ -901,7 +1322,13 @@ namespace GlobalBroadcastAutomation.Phase0
             Logger.Info("PLAYOUT-ADS", string.Format("Playing ad {0}/{1} on independent ad player: {2}",
                 _currentAdBreakIndex, _currentAdBreakTargetCount, Path.GetFileName(adFilePath)));
 
+            _adVideoEngine.Volume = _config.AdsVolumePercent;
             bool ok = _adVideoEngine.LoadAndPlay(adFilePath, false);
+            if (ok)
+            {
+                _adVideoEngine.Volume = _config.AdsVolumePercent;
+                AdProofOfPlayLogger.RecordAdStart(adFilePath);
+            }
             if (!ok)
             {
                 _adConsecutiveFailureCount++;
@@ -920,7 +1347,7 @@ namespace GlobalBroadcastAutomation.Phase0
             }
 
             _adConsecutiveFailureCount = 0;
-            if (_btnAdPlayPause != null) _btnAdPlayPause.Text = "❚❚";
+            if (_btnAdPlayPause != null) UpdateAdPlayPauseButtonState(true);
             UpdateAdsStatusDisplay();
 
             // Checkpoint active ad playout state
@@ -955,6 +1382,7 @@ namespace GlobalBroadcastAutomation.Phase0
             if (!_isAdBreakActive) return;
 
             Logger.Info("PLAYOUT-ADS", string.Format("Ad {0}/{1} in break completed.", _currentAdBreakIndex, _currentAdBreakTargetCount));
+            AdProofOfPlayLogger.RecordAdEnd(true);
 
             if (_currentAdBreakIndex < _currentAdBreakTargetCount)
             {
@@ -969,6 +1397,7 @@ namespace GlobalBroadcastAutomation.Phase0
         private void FinishAdBreak()
         {
             if (!_isAdBreakActive) return;
+            AdProofOfPlayLogger.RecordAdEnd(false);
             _isAdBreakActive = false;
             _currentAdFilePath = null;
             _currentAdBreakIndex = 0;
@@ -1007,23 +1436,86 @@ namespace GlobalBroadcastAutomation.Phase0
             _lastTimerTickStopwatchTimestamp = Stopwatch.GetTimestamp();
             SaveCurrentStateDebounced();
 
-            // 4. Resume regular media unless user explicitly paused it
+            // 4. Resume regular media with smooth audio unduck unless user explicitly paused it
             if (!_userPausedRegularMedia && _videoEngine != null && !string.IsNullOrEmpty(_videoEngine.CurrentFilePath))
             {
                 Logger.Info("PLAYOUT-ADS", string.Format(
-                    "Resuming regular media '{0}' at {1:mm\\:ss}",
+                    "Resuming regular media '{0}' at {1:mm\\:ss} with audio unduck",
                     Path.GetFileName(_videoEngine.CurrentFilePath),
                     TimeSpan.FromMilliseconds(_videoEngine.GetTimeMs())));
-                _videoEngine.Resume();
+                UnduckAudio(_config.MediaVolumePercent);
             }
             else if (!_userPausedRegularMedia && _mediaController != null && _mediaController.IsEnabled && _mediaController.ItemCount > 0)
             {
                 _mediaController.PlayNext();
             }
 
-            if (_btnAdPlayPause != null) _btnAdPlayPause.Text = "▶";
+            if (_btnAdPlayPause != null) UpdateAdPlayPauseButtonState(false);
             UpdatePlayPauseButtonState();
             UpdateAdsStatusDisplay();
+        }
+
+        private void DuckAudioAndExecute(Action onComplete)
+        {
+            if (_videoEngine == null || !_videoEngine.IsPlaying || _videoEngine.Volume <= 0)
+            {
+                onComplete();
+                return;
+            }
+
+            int initialVol = _videoEngine.Volume;
+            int steps = 8;
+            int stepTimeMs = 35; // ~280ms smooth fade
+            int currentStep = 0;
+            var duckTimer = new System.Windows.Forms.Timer { Interval = stepTimeMs };
+            duckTimer.Tick += (s, e) =>
+            {
+                currentStep++;
+                float progress = (float)currentStep / steps;
+                int newVol = (int)(initialVol * (1.0f - progress));
+                if (_videoEngine != null)
+                {
+                    _videoEngine.Volume = Math.Max(0, newVol);
+                }
+                if (currentStep >= steps)
+                {
+                    duckTimer.Stop();
+                    duckTimer.Dispose();
+                    onComplete();
+                }
+            };
+            duckTimer.Start();
+        }
+
+        private void UnduckAudio(int targetVolume)
+        {
+            if (_videoEngine == null) return;
+            int finalVol = Math.Max(0, Math.Min(100, targetVolume));
+            _videoEngine.Volume = 0;
+            _videoEngine.Unmute();
+            _videoEngine.Resume();
+
+            int steps = 10;
+            int stepTimeMs = 35; // ~350ms smooth ramp
+            int currentStep = 0;
+            var unduckTimer = new System.Windows.Forms.Timer { Interval = stepTimeMs };
+            unduckTimer.Tick += (s, e) =>
+            {
+                currentStep++;
+                float progress = (float)currentStep / steps;
+                int newVol = (int)(finalVol * progress);
+                if (_videoEngine != null)
+                {
+                    _videoEngine.Volume = Math.Min(100, Math.Max(0, newVol));
+                }
+                if (currentStep >= steps)
+                {
+                    if (_videoEngine != null) _videoEngine.Volume = finalVol;
+                    unduckTimer.Stop();
+                    unduckTimer.Dispose();
+                }
+            };
+            unduckTimer.Start();
         }
 
         private void UpdateAdBreakTimer()
@@ -1097,6 +1589,39 @@ namespace GlobalBroadcastAutomation.Phase0
             string raw = _txtAdsFolder.Text;
             string normalized = NormalizeDirectoryPath(raw);
 
+            if (string.IsNullOrEmpty(normalized))
+            {
+                _config.AdsFolderPath = string.Empty;
+                _config.LastPlayedAdFile = string.Empty;
+                _config.AdsCurrentIndex = -1;
+                
+                if (_adVideoEngine != null)
+                {
+                    try { _adVideoEngine.Stop(); } catch { }
+                }
+                if (_adsController != null)
+                {
+                    _adsController.SetFolder(string.Empty, false);
+                }
+                FinishAdBreak();
+                if (_lblAdCurrentInfo != null)
+                {
+                    _lblAdCurrentInfo.Text = "No folder configured";
+                    _lblAdCurrentInfo.ForeColor = Gruvbox.SecondaryText;
+                }
+                if (_lblAdPlaybackTime != null)
+                {
+                    _lblAdPlaybackTime.Text = "00:00 / 00:00";
+                }
+                if (_adProgressBar != null)
+                {
+                    _adProgressBar.Position = 0;
+                }
+                UpdateAdsStatusDisplay();
+                SaveCurrentStateDebounced();
+                return;
+            }
+
             if (File.Exists(normalized))
             {
                 string parentDir = Path.GetDirectoryName(normalized);
@@ -1120,18 +1645,13 @@ namespace GlobalBroadcastAutomation.Phase0
                     Logger.Info("PLAYOUT-ADS", "Scanning ads folder: " + normalized);
                     _adsController.SetFolder(normalized, false, _config.LastPlayedAdFile, _config.AdsCurrentIndex);
                 }
-                else if (!string.IsNullOrEmpty(normalized))
-                {
-                    Logger.Warn("PLAYOUT-ADS", "Ads folder currently unavailable: " + normalized);
-                }
                 else
                 {
-                    _adsController.SetFolder(string.Empty, false);
+                    Logger.Warn("PLAYOUT-ADS", "Ads folder currently unavailable: " + normalized);
                 }
             }
             else if (forceRefresh)
             {
-                // Folder path didn't change: Non-disruptive refresh without interrupting active ad or timer!
                 RefreshAdsPlaylist();
             }
             SaveCurrentStateDebounced();
@@ -1142,7 +1662,7 @@ namespace GlobalBroadcastAutomation.Phase0
         {
             if (_btnStartTimer != null)
             {
-                _btnStartTimer.Text = _isTimerRunning ? "⏸ Pause" : "▶ Start";
+                UpdateAdsTimerButtonState();
             }
 
             // Update Countdown and Timer state
@@ -1167,6 +1687,13 @@ namespace GlobalBroadcastAutomation.Phase0
                     _lblTimerState.Text = "● Standby";
                     _lblTimerState.ForeColor = Color.FromArgb(145, 160, 180);
                     _lblCountdown.Text = "Auto Breaks Off";
+                    _lblCountdown.ForeColor = Color.FromArgb(145, 160, 180);
+                }
+                else if (string.IsNullOrEmpty(_config.AdsFolderPath))
+                {
+                    _lblTimerState.Text = "● Disabled";
+                    _lblTimerState.ForeColor = Color.FromArgb(145, 160, 180);
+                    _lblCountdown.Text = "No folder configured";
                     _lblCountdown.ForeColor = Color.FromArgb(145, 160, 180);
                 }
                 else if (_adsController == null || _adsController.ItemCount == 0)
@@ -1215,10 +1742,18 @@ namespace GlobalBroadcastAutomation.Phase0
                 }
                 else
                 {
-                    _lblAdCurrentInfo.Text = count > 0
-                        ? string.Format("Ad {0}/{1}: {2}", Math.Max(1, curIdx + 1), count, TruncateString(adFileName, 26))
-                        : "Ad: None loaded";
-                    _lblAdCurrentInfo.ForeColor = Color.FromArgb(180, 225, 255);
+                    if (string.IsNullOrEmpty(_config.AdsFolderPath))
+                    {
+                        _lblAdCurrentInfo.Text = "No folder configured";
+                        _lblAdCurrentInfo.ForeColor = Gruvbox.SecondaryText;
+                    }
+                    else
+                    {
+                        _lblAdCurrentInfo.Text = count > 0
+                            ? string.Format("Ad {0}/{1}: {2}", Math.Max(1, curIdx + 1), count, TruncateString(adFileName, 26))
+                            : "Ad: None loaded";
+                        _lblAdCurrentInfo.ForeColor = Color.FromArgb(180, 225, 255);
+                    }
                 }
             }
 
@@ -1227,11 +1762,11 @@ namespace GlobalBroadcastAutomation.Phase0
                 if (_isAdBreakActive)
                 {
                     bool isPlaying = _adVideoEngine != null && _adVideoEngine.IsPlaying;
-                    _btnAdPlayPause.Text = isPlaying ? "❚❚" : "▶";
+                    UpdateAdPlayPauseButtonState(isPlaying);
                 }
                 else
                 {
-                    _btnAdPlayPause.Text = "▶";
+                    UpdateAdPlayPauseButtonState(false);
                 }
             }
         }
@@ -1244,6 +1779,18 @@ namespace GlobalBroadcastAutomation.Phase0
 
         private void PlayMediaFileSafe(string filePath)
         {
+            if (_chkAutoMedia != null && !_chkAutoMedia.Checked)
+            {
+                Logger.Warn("PLAYOUT-MEDIA", "Media playout is disabled (toggle switch is OFF).");
+                return;
+            }
+            string configMediaDir = NormalizeDirectoryPath(_config.MediaFolderPath);
+            if (string.IsNullOrEmpty(configMediaDir) || !Directory.Exists(configMediaDir))
+            {
+                Logger.Warn("PLAYOUT-MEDIA", "No media folder configured.");
+                return;
+            }
+
             if (!File.Exists(filePath))
             {
                 Logger.Warn("PLAYOUT-MEDIA", "File not found: " + filePath + ". Advancing immediately to next video.");
@@ -1272,6 +1819,7 @@ namespace GlobalBroadcastAutomation.Phase0
             _lastObservedMediaHeight = 0;
             if (!_isInitializing) SaveCurrentStateDebounced();
 
+            _hasTriggeredUpNextForCurrentTrack = false;
             bool ok = _videoEngine.LoadAndPlay(filePath, false);
             if (!ok)
             {
@@ -1295,6 +1843,10 @@ namespace GlobalBroadcastAutomation.Phase0
             ApplyOutputAndVideoLayout();
             UpdatePlayPauseButtonState();
             UpdateAdsStatusDisplay();
+            if (_outputForm != null)
+            {
+                _outputForm.TriggerNowPlayingDisplay();
+            }
         }
 
         private void UnloadLogoSwf()
@@ -1501,6 +2053,83 @@ namespace GlobalBroadcastAutomation.Phase0
             }
         }
 
+        private void HandleMediaClearRequested()
+        {
+            if (_videoEngine != null)
+            {
+                try { _videoEngine.Stop(); } catch { }
+            }
+            _pendingResumeTimeMs = 0;
+            _pendingResumeFilePath = null;
+            _config.LastPlayedMediaFile = string.Empty;
+            _config.MediaCurrentIndex = -1;
+            _config.MediaPlaybackTimeMs = 0;
+            _config.MediaPlaybackPositionSec = 0;
+            if (_lblMediaStatus != null)
+            {
+                _lblMediaStatus.Text = "No folder configured";
+                _lblMediaStatus.ForeColor = Gruvbox.SecondaryText;
+            }
+            if (_lblPlaybackTime != null)
+            {
+                _lblPlaybackTime.Text = "00:00 / 00:00";
+            }
+            if (_progressBar != null)
+            {
+                _progressBar.Position = 0;
+            }
+            UpdatePlayPauseButtonState();
+            SaveCurrentStateDebounced();
+            Logger.Info("RENDERER-MEDIA", "Media player cleared: No folder configured.");
+        }
+
+        private void HandleMediaPlaylistUpdated(List<string> list, int idx)
+        {
+            if (list == null || list.Count == 0)
+            {
+                HandleMediaClearRequested();
+                return;
+            }
+
+            if (_chkAutoMedia != null && !_chkAutoMedia.Checked)
+            {
+                if (_lblMediaStatus != null)
+                {
+                    _lblMediaStatus.Text = "Media Playout Disabled (Toggle Switch OFF)";
+                    _lblMediaStatus.ForeColor = Gruvbox.SecondaryText;
+                }
+                return;
+            }
+
+            string cur = (idx >= 0 && idx < list.Count) ? Path.GetFileName(list[idx]) : "None";
+            if (_lblMediaStatus != null)
+            {
+                _lblMediaStatus.Text = string.Format("Media {0}/{1}: {2}", idx + 1, list.Count, cur);
+                _lblMediaStatus.ForeColor = Color.FromArgb(130, 220, 255);
+            }
+
+            // If active video file was deleted from disk while playing, advance safely to next available video
+            if (!string.IsNullOrEmpty(_videoEngine.CurrentFilePath) && !File.Exists(_videoEngine.CurrentFilePath))
+            {
+                Logger.Warn("PLAYOUT-MEDIA", "Currently playing media file was deleted from disk: " + _videoEngine.CurrentFilePath + ". Advancing to next available video.");
+                _pendingResumeTimeMs = 0;
+                _pendingResumeFilePath = null;
+                _mediaController.PlayNext();
+                return;
+            }
+
+            // If player is idle or not playing, and user hasn't explicitly paused and not in an ad break:
+            // Auto-start playout of the current/first item, exactly like Logo/Ticker/Graphic
+            if ((!_videoEngine.IsPlaying || string.IsNullOrEmpty(_videoEngine.CurrentFilePath)) && !_userPausedRegularMedia && !_isAdBreakActive && _mediaController.IsEnabled)
+            {
+                string targetFile = (idx >= 0 && idx < list.Count) ? list[idx] : list[0];
+                if (!string.IsNullOrEmpty(targetFile) && File.Exists(targetFile))
+                {
+                    PlayMediaFileSafe(targetFile);
+                }
+            }
+        }
+
         private void HandleAdsPlaylistUpdated(List<string> list, int idx)
         {
             if (list == null || list.Count == 0)
@@ -1530,6 +2159,50 @@ namespace GlobalBroadcastAutomation.Phase0
             }
 
             UpdateAdsStatusDisplay();
+        }
+
+                private static bool IsAutoStartupEnabled()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", false))
+                {
+                    if (key != null)
+                    {
+                        object val = key.GetValue("GlobalBroadcastAutomation");
+                        return val != null;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static void SetAutoStartup(bool enable)
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                {
+                    if (key != null)
+                    {
+                        if (enable)
+                        {
+                            key.SetValue("GlobalBroadcastAutomation", "\"" + Application.ExecutablePath + "\"");
+                            Logger.Info("SYSTEM", "Enabled automatic startup with Windows in registry HKCU\\...\\Run");
+                        }
+                        else
+                        {
+                            key.DeleteValue("GlobalBroadcastAutomation", false);
+                            Logger.Info("SYSTEM", "Disabled automatic startup with Windows in registry");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("SYSTEM", "Failed to update Windows auto-startup registry: " + ex.Message);
+            }
         }
 
         public void RefreshMediaPlaylist()
@@ -1578,6 +2251,29 @@ namespace GlobalBroadcastAutomation.Phase0
             string raw = _txtMediaFolder.Text;
             string normalized = NormalizeDirectoryPath(raw);
 
+            if (string.IsNullOrEmpty(normalized))
+            {
+                _config.MediaFolderPath = string.Empty;
+                _config.LastPlayedMediaFile = string.Empty;
+                _config.MediaCurrentIndex = -1;
+                _config.MediaPlaybackTimeMs = 0;
+                _config.MediaPlaybackPositionSec = 0.0;
+                _pendingResumeTimeMs = 0;
+                _pendingResumeFilePath = null;
+
+                if (_videoEngine != null)
+                {
+                    try { _videoEngine.Stop(); } catch { }
+                }
+                if (_mediaController != null)
+                {
+                    _mediaController.SetFolder(string.Empty, false);
+                }
+                HandleMediaClearRequested();
+                SaveCurrentStateDebounced();
+                return;
+            }
+
             if (File.Exists(normalized))
             {
                 string parentDir = Path.GetDirectoryName(normalized);
@@ -1602,11 +2298,20 @@ namespace GlobalBroadcastAutomation.Phase0
 
                 if (Directory.Exists(normalized))
                 {
-                    _lblMediaStatus.Text = "Status: Loading folder...";
-                    _lblMediaStatus.ForeColor = Color.FromArgb(130, 220, 255);
-                    _mediaController.SetFolder(normalized, _config.MediaEnabled, _config.LastPlayedMediaFile, _config.MediaCurrentIndex);
+                    bool isMediaActive = _chkAutoMedia != null ? _chkAutoMedia.Checked : _config.MediaEnabled;
+                    if (isMediaActive)
+                    {
+                        _lblMediaStatus.Text = "Status: Loading folder...";
+                        _lblMediaStatus.ForeColor = Color.FromArgb(130, 220, 255);
+                    }
+                    else
+                    {
+                        _lblMediaStatus.Text = "Media Playout Disabled (Toggle Switch OFF)";
+                        _lblMediaStatus.ForeColor = Gruvbox.SecondaryText;
+                    }
+                    _mediaController.SetFolder(normalized, isMediaActive, _config.LastPlayedMediaFile, _config.MediaCurrentIndex);
                 }
-                else if (!string.IsNullOrEmpty(normalized))
+                else
                 {
                     _lblMediaStatus.Text = "Warning: Folder currently unavailable: " + normalized;
                     _lblMediaStatus.ForeColor = Color.FromArgb(255, 180, 80);
@@ -1614,7 +2319,6 @@ namespace GlobalBroadcastAutomation.Phase0
             }
             else if (forceRefresh)
             {
-                // Folder path didn't change: Refresh playlist in memory without interrupting active playback!
                 RefreshMediaPlaylist();
             }
             SaveCurrentStateDebounced();
@@ -1626,41 +2330,125 @@ namespace GlobalBroadcastAutomation.Phase0
             var headerPanel = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 58,
-                BackColor = Color.FromArgb(16, 20, 28),
+                Height = 52,
+                BackColor = Gruvbox.MainBg,
                 Padding = new Padding(12)
+            };
+            headerPanel.Paint += (s, e) =>
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+
+                // Subtle bottom border #343434
+                using (var pen = new Pen(Gruvbox.Border, 1.0f))
+                {
+                    g.DrawLine(pen, 0, headerPanel.Height - 1, headerPanel.Width, headerPanel.Height - 1);
+                }
+
+                // Broadcast Antenna Icon in Orange Accent (#FF8A3D)
+                using (var pen = new Pen(Gruvbox.OrangeAccent, 2.0f))
+                using (var brush = new SolidBrush(Gruvbox.OrangeAccent))
+                {
+                    int cx = 26;
+                    int cy = 25;
+
+                    // Mast & Base
+                    g.DrawLine(pen, cx, cy - 2, cx, cy + 10);
+                    g.DrawLine(pen, cx - 4, cy + 10, cx + 4, cy + 10);
+                    // Central transmitter dot
+                    g.FillEllipse(brush, cx - 3, cy - 5, 6, 6);
+
+                    // Left & Right inner signal waves
+                    g.DrawArc(pen, cx - 8, cy - 10, 16, 16, 135, 90);
+                    g.DrawArc(pen, cx - 8, cy - 10, 16, 16, 315, 90);
+
+                    // Left & Right outer signal waves
+                    g.DrawArc(pen, cx - 13, cy - 15, 26, 26, 135, 90);
+                    g.DrawArc(pen, cx - 13, cy - 15, 26, 26, 315, 90);
+                }
             };
 
             _lblOnAir = new Label
             {
-                Text = "● ON AIR — GLOBAL BROADCAST AUTOMATION",
-                ForeColor = Color.FromArgb(255, 60, 75),
-                Font = new Font("Segoe UI", 12.0f, FontStyle.Bold),
-                AutoSize = true,
-                Location = new Point(14, 8)
+                Visible = false
             };
 
             _lblPerfMetrics = new Label
             {
                 Text = "CPU: 0.0% | RAM: 0 MB",
-                ForeColor = Color.FromArgb(130, 220, 255),
-                Font = new Font("Consolas", 9.5f, FontStyle.Bold),
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
                 AutoSize = true,
-                Location = new Point(14, 34)
+                Location = new Point(320, 16),
+                Visible = true
+            };
+
+            _lblOnAirTitle = new Label
+            {
+                Text = "OnAir",
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 12.0f, FontStyle.Bold),
+                AutoSize = true,
+                Location = new Point(46, 14)
+            };
+
+            var lblAppName = new Label
+            {
+                Text = "Global Broadcast Automation",
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 11.5f, FontStyle.Regular),
+                AutoSize = true,
+                Location = new Point(106, 15)
             };
 
             _lblClock = new Label
             {
                 Text = DateTime.Now.ToString("HH:mm:ss"),
-                ForeColor = Color.White,
-                Font = new Font("Consolas", 15.0f, FontStyle.Bold),
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 15.0f, FontStyle.Regular),
                 AutoSize = true,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Location = new Point(845, 14)
+                Location = new Point(845, 12)
             };
 
-            headerPanel.Controls.Add(_lblOnAir);
+            _lblTopLicense = new Label
+            {
+                Text = "🛡️ License: Checking...",
+                ForeColor = Gruvbox.SuccessStatus,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
+                AutoSize = true,
+                Location = new Point(480, 16),
+                Cursor = Cursors.Hand
+            };
+            _lblTopLicense.Click += (s, e) =>
+            {
+                HardwareLicenseManager.PromptActivationDialog(this);
+                UpdateLicenseBadgeState();
+            };
+            if (_toolTip != null) _toolTip.SetToolTip(_lblTopLicense, "Click to view or renew Hardware Playout License");
+
+            Action layoutTopRight = () =>
+            {
+                if (headerPanel == null || _lblClock == null || _lblTopLicense == null) return;
+                int clockX = headerPanel.ClientSize.Width - _lblClock.PreferredWidth - 18;
+                _lblClock.Location = new Point(Math.Max(520, clockX), 12);
+
+                int licX = _lblClock.Left - _lblTopLicense.PreferredWidth - 24;
+                _lblTopLicense.Location = new Point(Math.Max(360, licX), 16);
+
+                if (_lblPerfMetrics != null && _lblPerfMetrics.Visible)
+                {
+                    int perfX = _lblTopLicense.Left - _lblPerfMetrics.PreferredWidth - 24;
+                    _lblPerfMetrics.Location = new Point(Math.Max(200, perfX), 16);
+                }
+            };
+            _layoutTopRightHeader = layoutTopRight;
+            headerPanel.Resize += (s, e) => layoutTopRight();
+            this.Resize += (s, e) => layoutTopRight();
+
+            headerPanel.Controls.Add(_lblOnAirTitle);
+            headerPanel.Controls.Add(lblAppName);
             headerPanel.Controls.Add(_lblPerfMetrics);
+            headerPanel.Controls.Add(_lblTopLicense);
             headerPanel.Controls.Add(_lblClock);
 
             // 2. Main scrollable container
@@ -1668,33 +2456,36 @@ namespace GlobalBroadcastAutomation.Phase0
             {
                 Dock = DockStyle.Fill,
                 Padding = new Padding(10),
-                AutoScroll = true
+                AutoScroll = true,
+                BackColor = Gruvbox.MainBg
             };
 
             int y = 6;
 
             // =========================================================================
-            // Section 1: Media Playback & Output Display Settings
+            // Section 1: Media Playout
             // =========================================================================
-            var grpVideo = CreateGroupBox("1. Media Playout (Continuous Video Folder) && Output Display", 10, y, 945, 150);
-            y += 156;
+            var grpVideo = CreateGroupBox("Media Playout", 10, y, 1020, 186, Gruvbox.Border, 1, "Media Playout");
+            _grpVideoRef = grpVideo;
+            y += 194;
 
-            // Row 1: Display Monitor + Fullscreen + Canvas Resolution
-            var lblDisp = new Label { Text = "Output Display:", Location = new Point(14, 24), AutoSize = true };
+            // Row 1: Output Display + Media Aspect + Canvas Resolution (Icons removed per user request)
+            var lblDisp = new Label { Text = "Output Display", Location = new Point(16, 36), AutoSize = true, ForeColor = Gruvbox.SecondaryText, Font = new Font("Segoe UI", 8.5f) };
             _cmbDisplays = new ComboBox
             {
-                Location = new Point(112, 20),
-                Width = 250,
-                DropDownStyle = ComboBoxStyle.DropDownList
+                Location = new Point(16, 52),
+                Width = 330,
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9.0f)
             };
+            StyleDarkComboBox(_cmbDisplays);
             Screen[] screens = Screen.AllScreens;
             for (int i = 0; i < screens.Length; i++)
             {
                 Screen s = screens[i];
                 _cmbDisplays.Items.Add(string.Format("Display {0}: {1} ({2}x{3}){4}",
-                    i + 1, s.DeviceName, s.Bounds.Width, s.Bounds.Height, s.Primary ? " [Primary]" : " [HDMI]"));
+                    i + 1, s.DeviceName, s.Bounds.Width, s.Bounds.Height, s.Primary ? " (Primary)" : " (HDMI)"));
             }
-
             int dispIdx = _config.OutputDisplayIndex;
             if (dispIdx >= 0 && dispIdx < screens.Length)
             {
@@ -1707,46 +2498,150 @@ namespace GlobalBroadcastAutomation.Phase0
 
             _chkFullscreen = new CheckBox
             {
-                Text = "Fullscreen HDMI (F11)",
-                Location = new Point(372, 22),
-                AutoSize = true,
+                Visible = false,
                 Checked = _config.FullscreenHdmi
             };
 
-            var lblOutRes = new Label { Text = "Canvas Resolution:", Location = new Point(535, 24), AutoSize = true };
+            var lblAspect = new Label { Text = "Media Aspect", Location = new Point(366, 36), AutoSize = true, ForeColor = Gruvbox.SecondaryText, Font = new Font("Segoe UI", 8.5f) };
+            _cmbVideoAspect = new ComboBox
+            {
+                Location = new Point(366, 52),
+                Width = 220,
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9.0f)
+            };
+            StyleDarkComboBox(_cmbVideoAspect);
+            _cmbVideoAspect.Items.Add("Source / Auto");
+            _cmbVideoAspect.Items.Add("16:9 (Widescreen)");
+            _cmbVideoAspect.Items.Add("4:3 (Standard SD)");
+            _cmbVideoAspect.Items.Add("1:1 (Square)");
+            _cmbVideoAspect.SelectedIndex = Math.Max(0, Math.Min(_cmbVideoAspect.Items.Count - 1, _config.VideoAspectIndex));
+
+            var lblOutRes = new Label { Text = "Canvas Resolution", Location = new Point(606, 36), AutoSize = true, ForeColor = Gruvbox.SecondaryText, Font = new Font("Segoe UI", 8.5f) };
             _cmbOutputResolution = new ComboBox
             {
-                Location = new Point(655, 20),
-                Width = 275,
-                DropDownStyle = ComboBoxStyle.DropDownList
+                Location = new Point(606, 52),
+                Width = 398,
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9.0f)
             };
+            StyleDarkComboBox(_cmbOutputResolution);
             _cmbOutputResolution.Items.Add("1920×1080 @ 25 FPS (1080p Full HD)");
             _cmbOutputResolution.Items.Add("1280×720 @ 25 FPS (720p HD)");
             _cmbOutputResolution.Items.Add("Native Display Resolution @ 25 FPS");
             _cmbOutputResolution.SelectedIndex = Math.Max(0, Math.Min(_cmbOutputResolution.Items.Count - 1, _config.CanvasResolutionIndex));
 
-            // Row 2: Media Folder + Browse + Refresh + Status
-            _chkAutoMedia = new CheckBox
+            // Row 2: Media Folder + Browse + Refresh + Shuffle
+            _chkAutoMedia = new ModernToggleSwitch
             {
-                Text = "Media Folder:",
                 Checked = _config.MediaEnabled,
-                Location = new Point(14, 55),
-                Width = 104,
-                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold)
+                Location = new Point(16, 91),
+                Size = new Size(38, 20)
             };
             _chkAutoMedia.CheckedChanged += (s, e) =>
             {
                 if (_isInitializing) return;
-                _mediaController.IsEnabled = _chkAutoMedia.Checked;
+                _config.MediaEnabled = _chkAutoMedia.Checked;
+                if (_mediaController != null)
+                {
+                    _mediaController.IsEnabled = _chkAutoMedia.Checked;
+                }
+
+                if (!_chkAutoMedia.Checked)
+                {
+                    if (_videoEngine != null && _videoEngine.IsPlaying)
+                    {
+                        try { _videoEngine.Pause(); } catch { }
+                        _userPausedRegularMedia = true;
+                    }
+                    UpdatePlayPauseButtonState();
+
+                    if (_lblMediaStatus != null)
+                    {
+                        string curPath = NormalizeDirectoryPath(_config.MediaFolderPath);
+                        if (string.IsNullOrEmpty(curPath) || !Directory.Exists(curPath))
+                        {
+                            _lblMediaStatus.Text = "No folder configured";
+                            _lblMediaStatus.ForeColor = Gruvbox.SecondaryText;
+                        }
+                        else
+                        {
+                            _lblMediaStatus.Text = "Media Playout Disabled (Toggle Switch OFF)";
+                            _lblMediaStatus.ForeColor = Gruvbox.SecondaryText;
+                        }
+                    }
+                }
+                else
+                {
+                    string curPath = NormalizeDirectoryPath(_config.MediaFolderPath);
+                    if (string.IsNullOrEmpty(curPath) || !Directory.Exists(curPath))
+                    {
+                        if (_lblMediaStatus != null)
+                        {
+                            _lblMediaStatus.Text = "No folder configured";
+                            _lblMediaStatus.ForeColor = Gruvbox.SecondaryText;
+                        }
+                    }
+                    else
+                    {
+                        _userPausedRegularMedia = false;
+                        if (_mediaController != null && _mediaController.ItemCount > 0)
+                        {
+                            var snapshot = _mediaController.GetPlaylistSnapshot();
+                            int idx = _mediaController.CurrentIndex;
+                            string name = (idx >= 0 && idx < snapshot.Count) ? Path.GetFileName(snapshot[idx]) : (snapshot.Count > 0 ? Path.GetFileName(snapshot[0]) : "None");
+                            if (_lblMediaStatus != null)
+                            {
+                                _lblMediaStatus.Text = string.Format("Media {0}/{1}: {2}", Math.Max(1, idx + 1), snapshot.Count, name);
+                                _lblMediaStatus.ForeColor = Color.FromArgb(130, 220, 255);
+                            }
+
+                            if (_videoEngine != null && !_videoEngine.IsPlaying && !_isAdBreakActive)
+                            {
+                                if (!string.IsNullOrEmpty(_videoEngine.CurrentFilePath) && File.Exists(_videoEngine.CurrentFilePath))
+                                {
+                                    _videoEngine.Resume();
+                                }
+                                else
+                                {
+                                    string target = !string.IsNullOrEmpty(_mediaController.CurrentFilePath) ? _mediaController.CurrentFilePath : (snapshot.Count > 0 ? snapshot[0] : null);
+                                    if (!string.IsNullOrEmpty(target) && File.Exists(target))
+                                    {
+                                        PlayMediaFileSafe(target);
+                                    }
+                                }
+                            }
+                            UpdatePlayPauseButtonState();
+                        }
+                        else
+                        {
+                            CommitMediaFolderPath(true);
+                        }
+                    }
+                }
                 SaveCurrentStateDebounced();
             };
 
+            var lblMediaFolder = new Label
+            {
+                Text = "Media Folder",
+                Location = new Point(60, 92),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold),
+                ForeColor = Gruvbox.IvoryText,
+                Cursor = Cursors.Hand
+            };
+            lblMediaFolder.Click += (s, e) => { _chkAutoMedia.Checked = !_chkAutoMedia.Checked; };
+
             _txtMediaFolder = new TextBox
             {
-                Location = new Point(118, 53),
-                Width = 530,
-                BackColor = Color.FromArgb(35, 40, 52),
-                ForeColor = Color.White,
+                Location = new Point(156, 88),
+                Width = 648,
+                Height = 26,
+                BackColor = Color.FromArgb(20, 20, 20),
+                ForeColor = Gruvbox.IvoryText,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.0f),
                 Text = _config.MediaFolderPath ?? string.Empty
             };
             _txtMediaFolder.TextChanged += (s, e) =>
@@ -1767,59 +2662,68 @@ namespace GlobalBroadcastAutomation.Phase0
                 CommitMediaFolderPath(false);
             };
 
-            // Standard Windows File Explorer opener directly
-            _btnBrowseMediaFolder = CreateButton("Browse Folder...", 654, 51, 115, 26, (s, e) =>
+            _btnBrowseMediaFolder = CreateButton("", 812, 88, 34, 26, (s, e) =>
             {
                 OpenWindowsExplorerSafe(_txtMediaFolder.Text);
             });
+            _btnBrowseMediaFolder.Image = AppIcons.Folder;
+            _btnBrowseMediaFolder.ImageAlign = ContentAlignment.MiddleCenter;
+            if (_toolTip != null) _toolTip.SetToolTip(_btnBrowseMediaFolder, "Browse Media Folder");
 
-            _btnRefreshMedia = CreateButton("Refresh", 775, 51, 75, 26, (s, e) =>
+            _btnRefreshMedia = CreateButton("", 852, 88, 34, 26, (s, e) =>
             {
                 CommitMediaFolderPath(true);
             });
+            _btnRefreshMedia.Image = AppIcons.Refresh;
+            _btnRefreshMedia.ImageAlign = ContentAlignment.MiddleCenter;
+            if (_toolTip != null) _toolTip.SetToolTip(_btnRefreshMedia, "Refresh Playout Files");
+
+            var lblShuffle = new Label
+            {
+                Text = "Shuffle",
+                Location = new Point(910, 92),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 9.0f),
+                ForeColor = Gruvbox.IvoryText,
+                Cursor = Cursors.Hand
+            };
+
+            _chkMediaShuffle = new ModernToggleSwitch
+            {
+                Checked = _config.MediaShuffleEnabled,
+                Location = new Point(964, 91),
+                Size = new Size(38, 20)
+            };
+            lblShuffle.Click += (s, e) => { _chkMediaShuffle.Checked = !_chkMediaShuffle.Checked; };
+            _chkMediaShuffle.CheckedChanged += (s, e) =>
+            {
+                if (_isInitializing) return;
+                if (_mediaController != null)
+                {
+                    _mediaController.IsShuffleEnabled = _chkMediaShuffle.Checked;
+                }
+                SaveCurrentStateDebounced();
+            };
+            _toolTip.SetToolTip(_chkMediaShuffle, "Non-repeating random playlist shuffle");
 
             _lblMediaStatus = new Label
             {
                 Text = "Status: Initializing media playout...",
-                Location = new Point(118, 81),
-                Width = 810,
+                Location = new Point(156, 116),
+                Width = 840,
                 Height = 16,
-                ForeColor = Color.FromArgb(130, 220, 255),
-                Font = new Font("Consolas", 8.5f)
+                ForeColor = Gruvbox.SecondaryText,
+                Font = new Font("Segoe UI", 8.5f)
             };
 
-            // Row 3: Aspect Ratio + Previous/Play/Next Controls + Progress Bar + Time + Volume Slider
-            _toolTip = new ToolTip();
+            // Row 3: Playback Controls + Timeline Track + Volume
+            _btnPrevious = CreateButton("", 16, 137, 36, 32, (s, e) =>
+            {
+                if (_chkAutoMedia != null && !_chkAutoMedia.Checked) return;
+                string currentPath = NormalizeDirectoryPath(_config.MediaFolderPath);
+                if (string.IsNullOrEmpty(currentPath) || !Directory.Exists(currentPath)) return;
+                if (_mediaController == null || _mediaController.ItemCount == 0 || _videoEngine == null) return;
 
-            var lblAspect = new Label { Text = "Media Aspect:", Location = new Point(14, 107), AutoSize = true };
-            _cmbVideoAspect = new ComboBox
-            {
-                Location = new Point(102, 104),
-                Width = 110,
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-            _cmbVideoAspect.Items.Add("Source / Auto");
-            _cmbVideoAspect.Items.Add("16:9 (Widescreen)");
-            _cmbVideoAspect.Items.Add("4:3 (Standard SD)");
-            _cmbVideoAspect.Items.Add("1:1 (Square)");
-            _cmbVideoAspect.SelectedIndex = Math.Max(0, Math.Min(_cmbVideoAspect.Items.Count - 1, _config.VideoAspectIndex));
-
-            // Previous Button
-            _btnPrevious = new Button
-            {
-                Text = "⏮",
-                Location = new Point(218, 103),
-                Size = new Size(32, 28),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(35, 60, 95),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold)
-            };
-            _btnPrevious.FlatAppearance.BorderColor = Color.FromArgb(65, 100, 150);
-            _toolTip.SetToolTip(_btnPrevious, "Previous Track");
-            _btnPrevious.Click += (s, e) =>
-            {
-                if (_mediaController == null || _videoEngine == null) return;
                 _pendingResumeTimeMs = 0;
                 _pendingResumeFilePath = null;
                 _config.MediaPlaybackTimeMs = 0;
@@ -1835,23 +2739,37 @@ namespace GlobalBroadcastAutomation.Phase0
                 {
                     _mediaController.PlayPrevious();
                 }
-            };
+            });
+            _btnPrevious.Image = AppIcons.Prev;
+            _btnPrevious.ImageAlign = ContentAlignment.MiddleCenter;
+            _toolTip.SetToolTip(_btnPrevious, "Previous Track");
 
-            // Play / Pause Button
-            _btnPlayPause = new Button
+            _btnPlayPause = new CircularIconButton
             {
-                Text = "❚❚",
-                Location = new Point(254, 103),
-                Size = new Size(36, 28),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(42, 85, 145),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 11.0f, FontStyle.Bold)
+                Location = new Point(58, 132),
+                Size = new Size(42, 42),
+                Image = AppIcons.Play
             };
-            _btnPlayPause.FlatAppearance.BorderColor = Color.FromArgb(75, 130, 200);
-            _toolTip.SetToolTip(_btnPlayPause, "Pause");
+            _toolTip.SetToolTip(_btnPlayPause, "Start / Pause Playout");
             _btnPlayPause.Click += (s, e) =>
             {
+                if (_chkAutoMedia != null && !_chkAutoMedia.Checked)
+                {
+                    Logger.Warn("PLAYOUT-MEDIA", "Media playout is disabled. Enable Media Folder toggle first.");
+                    return;
+                }
+                string currentPath = NormalizeDirectoryPath(_config.MediaFolderPath);
+                if (string.IsNullOrEmpty(currentPath) || !Directory.Exists(currentPath))
+                {
+                    Logger.Warn("PLAYOUT-MEDIA", "No media folder configured. Please select a valid folder first.");
+                    return;
+                }
+                if (_mediaController == null || _mediaController.ItemCount == 0)
+                {
+                    Logger.Warn("PLAYOUT-MEDIA", "No media files found in folder.");
+                    return;
+                }
+
                 if (_isAdBreakActive)
                 {
                     _userPausedRegularMedia = !_userPausedRegularMedia;
@@ -1866,85 +2784,97 @@ namespace GlobalBroadcastAutomation.Phase0
                 }
                 else
                 {
-                    _videoEngine.Resume();
+                    if (string.IsNullOrEmpty(_videoEngine.CurrentFilePath) && _mediaController != null && _mediaController.ItemCount > 0)
+                    {
+                        var snapshot = _mediaController.GetPlaylistSnapshot();
+                        string target = (!string.IsNullOrEmpty(_mediaController.CurrentFilePath) ? _mediaController.CurrentFilePath : (snapshot.Count > 0 ? snapshot[0] : null));
+                        if (!string.IsNullOrEmpty(target) && File.Exists(target))
+                        {
+                            PlayMediaFileSafe(target);
+                        }
+                        else
+                        {
+                            _videoEngine.Resume();
+                        }
+                    }
+                    else
+                    {
+                        _videoEngine.Resume();
+                    }
                     _userPausedRegularMedia = false;
                 }
                 UpdatePlayPauseButtonState();
             };
 
-            // Next Button
-            _btnNext = new Button
+            _btnNext = CreateButton("", 106, 137, 36, 32, (s, e) =>
             {
-                Text = "⏭",
-                Location = new Point(294, 103),
-                Size = new Size(32, 28),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(35, 60, 95),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold)
-            };
-            _btnNext.FlatAppearance.BorderColor = Color.FromArgb(65, 100, 150);
-            _toolTip.SetToolTip(_btnNext, "Next Track");
-            _btnNext.Click += (s, e) =>
-            {
-                if (_mediaController == null) return;
+                if (_chkAutoMedia != null && !_chkAutoMedia.Checked) return;
+                string currentPath = NormalizeDirectoryPath(_config.MediaFolderPath);
+                if (string.IsNullOrEmpty(currentPath) || !Directory.Exists(currentPath)) return;
+                if (_mediaController == null || _mediaController.ItemCount == 0) return;
+
                 _pendingResumeTimeMs = 0;
                 _pendingResumeFilePath = null;
                 _config.MediaPlaybackTimeMs = 0;
                 _config.MediaPlaybackPositionSec = 0.0;
                 _mediaController.PlayNext();
+            });
+            _btnNext.Image = AppIcons.Next;
+            _btnNext.ImageAlign = ContentAlignment.MiddleCenter;
+            _toolTip.SetToolTip(_btnNext, "Next Track");
+
+            _lblPlaybackTime = new Label
+            {
+                Text = "00:00 / 00:00",
+                Location = new Point(156, 144),
+                AutoSize = true,
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Consolas", 9.5f, FontStyle.Bold)
             };
 
-            // Progress Bar
             _progressBar = new PlayoutProgressBar
             {
-                Location = new Point(332, 110),
-                Size = new Size(308, 14)
+                Location = new Point(260, 147),
+                Size = new Size(460, 14)
             };
             _progressBar.SeekRequested += (s, fraction) =>
             {
+                if (_chkAutoMedia != null && !_chkAutoMedia.Checked) return;
+                string currentPath = NormalizeDirectoryPath(_config.MediaFolderPath);
+                if (string.IsNullOrEmpty(currentPath) || !Directory.Exists(currentPath)) return;
+                if (_videoEngine == null || (!_videoEngine.IsPlaying && _videoEngine.GetLengthMs() <= 0)) return;
+
                 _pendingResumeTimeMs = 0;
                 _pendingResumeFilePath = null;
                 _videoEngine.SetPosition(fraction);
                 UpdatePlaybackProgressUi();
             };
 
-            // Playback Time
-            _lblPlaybackTime = new Label
-            {
-                Text = "00:00 / 00:00",
-                Location = new Point(646, 108),
-                AutoSize = true,
-                ForeColor = Color.FromArgb(180, 225, 255),
-                Font = new Font("Consolas", 9.5f, FontStyle.Bold)
-            };
-
-            // Volume Control
-            var lblVol = new Label
+            var lblVolIcon = new Label
             {
                 Text = "🔊",
-                Location = new Point(748, 107),
+                Location = new Point(734, 143),
                 AutoSize = true,
+                ForeColor = Gruvbox.IvoryText,
                 Font = new Font("Segoe UI", 10.0f)
             };
 
-            _trackVolume = new TrackBar
+            _trackVolume = new ModernSlider
             {
-                Location = new Point(775, 105),
-                Size = new Size(110, 26),
+                Location = new Point(760, 147),
+                Size = new Size(160, 14),
                 Minimum = 0,
                 Maximum = 100,
-                Value = Math.Max(0, Math.Min(100, _config.MediaVolumePercent)),
-                TickStyle = TickStyle.None
+                Value = Math.Max(0, Math.Min(100, _config.MediaVolumePercent))
             };
 
             _lblVolumePercent = new Label
             {
                 Text = _trackVolume.Value + "%",
-                Location = new Point(888, 108),
+                Location = new Point(930, 144),
                 AutoSize = true,
-                ForeColor = Color.FromArgb(180, 225, 255),
-                Font = new Font("Consolas", 9.0f, FontStyle.Bold)
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold)
             };
 
             _trackVolume.ValueChanged += (s, e) =>
@@ -1983,117 +2913,317 @@ namespace GlobalBroadcastAutomation.Phase0
 
             grpVideo.Controls.AddRange(new Control[]
             {
-                lblDisp, _cmbDisplays, _chkFullscreen, lblOutRes, _cmbOutputResolution,
-                _chkAutoMedia, _txtMediaFolder, _btnBrowseMediaFolder, _btnRefreshMedia, _lblMediaStatus,
-                lblAspect, _cmbVideoAspect, _btnPrevious, _btnPlayPause, _btnNext, _progressBar, _lblPlaybackTime,
-                lblVol, _trackVolume, _lblVolumePercent
+                lblDisp, _cmbDisplays, lblAspect, _cmbVideoAspect, lblOutRes, _cmbOutputResolution,
+                _chkAutoMedia, lblMediaFolder, _txtMediaFolder, _btnBrowseMediaFolder, _btnRefreshMedia, lblShuffle, _chkMediaShuffle, _lblMediaStatus,
+                _btnPrevious, _btnPlayPause, _btnNext, _lblPlaybackTime, _progressBar,
+                lblVolIcon, _trackVolume, _lblVolumePercent
             });
 
             // =========================================================================
             // Section 2: Interactive Visual Layout Editor & SWF Overlay Folders
             // =========================================================================
-            var grpSwf = CreateGroupBox("2. SWF Overlays Continuous Playout && Interactive Layout Editor (Logo, Ticker && Graphic)", 10, y, 945, 222);
-            y += 228;
+            var grpSwf = CreateGroupBox("Overlay", 10, y, 1020, 244, Gruvbox.Border, 2, "Overlay");
+            _grpSwfRef = grpSwf;
+            y += 252;
 
-            // Top Editor Mode Bar inside Section 2
-            var editorBar = new Panel
+            _radCleanBroadcastMode = new RadioButton { Visible = false, Checked = !_config.LayoutEditMode };
+            _radLayoutEditMode = new RadioButton { Visible = false, Checked = _config.LayoutEditMode };
+
+            _swCleanMode = new ModernToggleSwitch
             {
-                Location = new Point(12, 22),
-                Size = new Size(920, 34),
-                BackColor = Color.FromArgb(18, 25, 36),
-                BorderStyle = BorderStyle.FixedSingle
+                Location = new Point(200, 8),
+                Checked = !_config.LayoutEditMode
             };
-
-            var lblMode = new Label
-            {
-                Text = "Output Mode:",
-                Location = new Point(14, 8),
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(200, 230, 255)
-            };
-
-            _radCleanBroadcastMode = new RadioButton
+            var lblCleanMode = new Label
             {
                 Text = "Clean Broadcast Output Mode (ON AIR)",
-                Location = new Point(116, 6),
+                Location = new Point(244, 10),
                 AutoSize = true,
-                Checked = !_config.LayoutEditMode,
                 Font = new Font("Segoe UI", 9.0f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(120, 245, 160)
+                ForeColor = _swCleanMode.Checked ? Gruvbox.IvoryText : Gruvbox.SecondaryText,
+                Cursor = Cursors.Hand
             };
+            lblCleanMode.Click += (s, e) => { _swCleanMode.Checked = true; };
 
-            _radLayoutEditMode = new RadioButton
+            _swLayoutMode = new ModernToggleSwitch
+            {
+                Location = new Point(560, 8),
+                Checked = _config.LayoutEditMode
+            };
+            var lblLayoutMode = new Label
             {
                 Text = "Layout Edit Mode (Mouse Drag / Resize Overlays)",
-                Location = new Point(396, 6),
+                Location = new Point(604, 10),
                 AutoSize = true,
-                Checked = _config.LayoutEditMode,
                 Font = new Font("Segoe UI", 9.0f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(80, 225, 255)
+                ForeColor = _swLayoutMode.Checked ? Gruvbox.IvoryText : Gruvbox.SecondaryText,
+                Cursor = Cursors.Hand
             };
+            lblLayoutMode.Click += (s, e) => { _swLayoutMode.Checked = true; };
 
-            _radCleanBroadcastMode.CheckedChanged += (s, e) =>
+            bool modeUpdating = false;
+            _swCleanMode.CheckedChanged += (s, e) =>
             {
-                if (_isInitializing || _suppressEditorBarEvents) return;
-                if (_radCleanBroadcastMode.Checked)
+                if (modeUpdating || _isInitializing) return;
+                modeUpdating = true;
+                if (_swCleanMode.Checked)
                 {
+                    _swLayoutMode.Checked = false;
+                    lblCleanMode.ForeColor = Gruvbox.IvoryText;
+                    lblLayoutMode.ForeColor = Gruvbox.SecondaryText;
                     _outputForm.LayoutEditMode = false;
+                    _radCleanBroadcastMode.Checked = true;
                     SaveCurrentStateDebounced();
                 }
-            };
-
-            _radLayoutEditMode.CheckedChanged += (s, e) =>
-            {
-                if (_isInitializing || _suppressEditorBarEvents) return;
-                if (_radLayoutEditMode.Checked)
+                else if (!_swLayoutMode.Checked)
                 {
-                    _outputForm.LayoutEditMode = true;
-                    SaveCurrentStateDebounced();
+                    _swCleanMode.Checked = true;
                 }
+                modeUpdating = false;
             };
 
-            editorBar.Controls.AddRange(new Control[]
+            _swLayoutMode.CheckedChanged += (s, e) =>
             {
-                lblMode, _radCleanBroadcastMode, _radLayoutEditMode
+                if (modeUpdating || _isInitializing) return;
+                modeUpdating = true;
+                if (_swLayoutMode.Checked)
+                {
+                    _swCleanMode.Checked = false;
+                    lblLayoutMode.ForeColor = Gruvbox.IvoryText;
+                    lblCleanMode.ForeColor = Gruvbox.SecondaryText;
+                    _outputForm.LayoutEditMode = true;
+                    _radLayoutEditMode.Checked = true;
+                    SaveCurrentStateDebounced();
+                }
+                else if (!_swCleanMode.Checked)
+                {
+                    _swLayoutMode.Checked = true;
+                }
+                modeUpdating = false;
+            };
+
+            grpSwf.Controls.AddRange(new Control[]
+            {
+                _swCleanMode, lblCleanMode, _swLayoutMode, lblLayoutMode
             });
-            grpSwf.Controls.Add(editorBar);
 
-            _logoBinding = BuildSwfFolderRow(grpSwf, "Logo SWF:", _logoSlot, _logoController, 62, false, _config.LogoFolderPath, _config.LogoEnabled);
-            _tickerBinding = BuildSwfFolderRow(grpSwf, "Ticker SWF:", _tickerSlot, _tickerController, 114, true, _config.TickerFolderPath, _config.TickerEnabled);
-            _graphicBinding = BuildSwfFolderRow(grpSwf, "Graphic SWF:", _graphicSlot, _graphicController, 166, false, _config.GraphicFolderPath, _config.GraphicEnabled);
+            _logoBinding = BuildSwfFolderRow(grpSwf, "Logo", _logoSlot, _logoController, 42, false, _config.LogoFolderPath, _config.LogoEnabled);
+            _tickerBinding = BuildSwfFolderRow(grpSwf, "Ticker", _tickerSlot, _tickerController, 92, true, _config.TickerFolderPath, _config.TickerEnabled);
+            _graphicBinding = BuildSwfFolderRow(grpSwf, "Graphics", _graphicSlot, _graphicController, 142, false, _config.GraphicFolderPath, _config.GraphicEnabled);
 
-            // =========================================================================
-            // Section 3: Ads Playout & Scheduling
-            // =========================================================================
-            var grpAds = CreateGroupBox("3. Ads Playout & Scheduling", 10, y, 945, 118);
-            y += 124;
-
-            // Row 1: Ad Source (Enable Checkbox, Folder Path, Browse, Refresh, Play Ad)
-            _chkAdsEnabled = new CheckBox
+            // Row 5: Now Playing Badge Overlay
+            int npRowY = 196;
+            _chkNowPlayingEnabled = new ModernToggleSwitch
             {
-                Text = "Enable Ads:",
-                Checked = _config.AdsEnabled,
-                Location = new Point(14, 25),
-                Width = 104,
+                Checked = _config.NowPlayingEnabled,
+                Location = new Point(16, npRowY),
+                Size = new Size(38, 20)
+            };
+            _chkNowPlayingEnabled.CheckedChanged += (s, e) =>
+            {
+                if (_isInitializing) return;
+                _nowPlayingSlot.Enabled = _chkNowPlayingEnabled.Checked;
+                _outputForm.ConfigureNowPlaying(
+                    _chkNowPlayingEnabled.Checked,
+                    (int)_numNowPlayingInterval.Value,
+                    (int)_numNowPlayingDuration.Value,
+                    (int)_numNowPlayingTextPercent.Value);
+                SaveCurrentStateDebounced();
+            };
+
+            var lblNowPlayingTitle = new Label
+            {
+                Text = "Now Playing",
+                Location = new Point(60, npRowY + 2),
+                AutoSize = true,
                 Font = new Font("Segoe UI", 9.0f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(180, 225, 255)
+                ForeColor = Gruvbox.IvoryText,
+                Cursor = Cursors.Hand
+            };
+            lblNowPlayingTitle.Click += (s, e) => { _chkNowPlayingEnabled.Checked = !_chkNowPlayingEnabled.Checked; };
+
+            var lblNpInterval = new Label
+            {
+                Text = "Interval (min):",
+                Location = new Point(156, npRowY + 3),
+                AutoSize = true,
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 9.0f)
+            };
+
+            _numNowPlayingInterval = new NumericUpDown
+            {
+                Location = new Point(244, npRowY + 1),
+                Width = 46,
+                Minimum = 1,
+                Maximum = 120,
+                Value = Math.Max(1, Math.Min(120, _config.NowPlayingIntervalMinutes)),
+                BackColor = Color.FromArgb(20, 20, 20),
+                ForeColor = Gruvbox.IvoryText,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.0f)
+            };
+            _numNowPlayingInterval.ValueChanged += (s, e) =>
+            {
+                if (_isInitializing) return;
+                _outputForm.ConfigureNowPlaying(
+                    _chkNowPlayingEnabled.Checked,
+                    (int)_numNowPlayingInterval.Value,
+                    (int)_numNowPlayingDuration.Value,
+                    (int)_numNowPlayingTextPercent.Value);
+                SaveCurrentStateDebounced();
+            };
+
+            var lblNpDuration = new Label
+            {
+                Text = "Duration (s):",
+                Location = new Point(304, npRowY + 3),
+                AutoSize = true,
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 9.0f)
+            };
+
+            _numNowPlayingDuration = new NumericUpDown
+            {
+                Location = new Point(384, npRowY + 1),
+                Width = 46,
+                Minimum = 1,
+                Maximum = 60,
+                Value = Math.Max(1, Math.Min(60, _config.NowPlayingDurationSeconds)),
+                BackColor = Color.FromArgb(20, 20, 20),
+                ForeColor = Gruvbox.IvoryText,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.0f)
+            };
+            _numNowPlayingDuration.ValueChanged += (s, e) =>
+            {
+                if (_isInitializing) return;
+                _outputForm.ConfigureNowPlaying(
+                    _chkNowPlayingEnabled.Checked,
+                    (int)_numNowPlayingInterval.Value,
+                    (int)_numNowPlayingDuration.Value,
+                    (int)_numNowPlayingTextPercent.Value);
+                SaveCurrentStateDebounced();
+            };
+
+            var lblNpPercent = new Label
+            {
+                Text = "Text Opacity (%):",
+                Location = new Point(444, npRowY + 3),
+                AutoSize = true,
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 9.0f)
+            };
+
+            _numNowPlayingTextPercent = new NumericUpDown
+            {
+                Location = new Point(554, npRowY + 1),
+                Width = 48,
+                Minimum = 10,
+                Maximum = 100,
+                Increment = 5,
+                Value = Math.Max(10, Math.Min(100, _config.NowPlayingTextPercent > 0 ? _config.NowPlayingTextPercent : 100)),
+                BackColor = Color.FromArgb(20, 20, 20),
+                ForeColor = Gruvbox.IvoryText,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.0f)
+            };
+            _numNowPlayingTextPercent.ValueChanged += (s, e) =>
+            {
+                if (_isInitializing) return;
+                _outputForm.ConfigureNowPlaying(
+                    _chkNowPlayingEnabled.Checked,
+                    (int)_numNowPlayingInterval.Value,
+                    (int)_numNowPlayingDuration.Value,
+                    (int)_numNowPlayingTextPercent.Value);
+                SaveCurrentStateDebounced();
+            };
+            _toolTip.SetToolTip(_numNowPlayingTextPercent, "Percentage / Opacity of media title shown in badge");
+
+            _btnPreviewNowPlaying = CreateButton("▶ Now Playing", 620, npRowY - 1, 108, 28, (s, e) =>
+            {
+                _outputForm.TriggerNowPlayingDisplay((int)_numNowPlayingDuration.Value);
+            });
+            _toolTip.SetToolTip(_btnPreviewNowPlaying, "Preview Now Playing badge on broadcast output");
+
+            _btnPreviewUpNext = CreateButton("📋 Up Next", 736, npRowY - 1, 92, 28, (s, e) =>
+            {
+                string nextF = _mediaController != null ? _mediaController.GetNextFilePath() : null;
+                string title = !string.IsNullOrEmpty(nextF) ? Path.GetFileNameWithoutExtension(nextF) : "Upcoming Track Title";
+                _outputForm.TriggerUpNextDisplay(title, (int)_numNowPlayingDuration.Value);
+            });
+            _toolTip.SetToolTip(_btnPreviewUpNext, "Preview Up Next badge on broadcast output");
+
+            _btnResetNowPlaying = CreateButton("↺ Reset Position", 836, npRowY - 1, 124, 28, (s, e) =>
+            {
+                _nowPlayingSlot.SetCustomPositionAndScale(60, 80, 100.0f, _outputForm.CanvasWidth, _outputForm.CanvasHeight);
+                _outputForm.RaiseOverlayInteractionUpdated();
+                SaveCurrentStateDebounced();
+            });
+            _toolTip.SetToolTip(_btnResetNowPlaying, "Reset Now Playing badge position to default");
+
+            _lblNowPlayingStatus = new Label
+            {
+                Visible = false,
+                Text = string.Format("Pos: ({0}, {1}) | Scale: {2:F0}%",
+                    _nowPlayingSlot.CustomX, _nowPlayingSlot.CustomY, _nowPlayingSlot.ScalePercent)
+            };
+
+            grpSwf.Controls.AddRange(new Control[]
+            {
+                _chkNowPlayingEnabled, lblNowPlayingTitle, lblNpInterval, _numNowPlayingInterval,
+                lblNpDuration, _numNowPlayingDuration,
+                lblNpPercent, _numNowPlayingTextPercent,
+                _btnPreviewNowPlaying, _btnPreviewUpNext, _btnResetNowPlaying, _lblNowPlayingStatus
+            });
+
+            // =========================================================================
+            // Section 3: Commercials Ads Playout Scheduling
+            // =========================================================================
+            var grpAds = CreateGroupBox("Commercials Ads Playout Scheduling", 10, y, 1020, 154, Gruvbox.Border, 3, "Commercials Ads Playout Scheduling");
+            _grpAdsRef = grpAds;
+            y += 162;
+
+            // Row 1: Ad Source (Modern Toggle Switch, Folder Path, Browse, Refresh, Stop Ad)
+            _chkAdsEnabled = new ModernToggleSwitch
+            {
+                Checked = _config.AdsEnabled,
+                Location = new Point(16, 38),
+                Size = new Size(38, 20)
             };
             _chkAdsEnabled.CheckedChanged += (s, e) =>
             {
                 if (_isInitializing) return;
                 _config.AdsEnabled = _chkAdsEnabled.Checked;
                 if (_adsController != null) _adsController.IsEnabled = _config.AdsEnabled;
+                if (!_config.AdsEnabled && _isAdBreakActive)
+                {
+                    StopAdAction();
+                }
                 UpdateAdsStatusDisplay();
                 SaveCurrentStateDebounced();
             };
 
+            var lblEnableAds = new Label
+            {
+                Text = "Enable Ads",
+                Location = new Point(60, 39),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold),
+                ForeColor = Gruvbox.IvoryText,
+                Cursor = Cursors.Hand
+            };
+            lblEnableAds.Click += (s, e) => { _chkAdsEnabled.Checked = !_chkAdsEnabled.Checked; };
+
             _txtAdsFolder = new TextBox
             {
-                Location = new Point(118, 22),
-                Width = 520,
-                BackColor = Color.FromArgb(35, 40, 52),
-                ForeColor = Color.White,
+                Location = new Point(156, 36),
+                Width = 648,
+                Height = 26,
+                BackColor = Color.FromArgb(20, 20, 20),
+                ForeColor = Gruvbox.IvoryText,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.0f),
                 Text = _config.AdsFolderPath ?? string.Empty
             };
             _txtAdsFolder.TextChanged += (s, e) =>
@@ -2114,41 +3244,44 @@ namespace GlobalBroadcastAutomation.Phase0
                 CommitAdsFolderPath(false);
             };
 
-            _btnBrowseAds = CreateButton("Browse Folder...", 644, 20, 110, 26, (s, e) =>
+            _btnBrowseAds = CreateButton("", 812, 36, 34, 26, (s, e) =>
             {
                 OpenWindowsExplorerSafe(_txtAdsFolder.Text);
             });
-            _toolTip.SetToolTip(_btnBrowseAds, "Open configured Ads folder in Windows File Explorer");
+            _btnBrowseAds.Image = AppIcons.Folder;
+            _btnBrowseAds.ImageAlign = ContentAlignment.MiddleCenter;
+            _toolTip.SetToolTip(_btnBrowseAds, "Browse Ads Folder");
 
-            _btnRefreshAds = CreateButton("Refresh", 760, 20, 72, 26, (s, e) =>
+            _btnRefreshAds = CreateButton("", 852, 36, 34, 26, (s, e) =>
             {
                 CommitAdsFolderPath(true);
             });
-            _toolTip.SetToolTip(_btnRefreshAds, "Rescan Ads folder for video files");
+            _btnRefreshAds.Image = AppIcons.Refresh;
+            _btnRefreshAds.ImageAlign = ContentAlignment.MiddleCenter;
+            _toolTip.SetToolTip(_btnRefreshAds, "Refresh Ads Playout Files");
 
             _btnStopAd = new Button
             {
-                Text = "⬛ Stop Ad",
-                Location = new Point(838, 20),
-                Size = new Size(96, 26),
+                Text = "■ Stop",
+                Location = new Point(894, 36),
+                Size = new Size(80, 26),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(180, 30, 30),
+                BackColor = Gruvbox.WarningReset,
                 ForeColor = Color.White,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold)
+                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold),
+                TextAlign = ContentAlignment.MiddleCenter,
+                Cursor = Cursors.Hand
             };
-            _btnStopAd.FlatAppearance.BorderColor = Color.FromArgb(220, 50, 50);
-            _toolTip.SetToolTip(_btnStopAd, "Immediately stops active ad break and resumes regular program");
+            _btnStopAd.FlatAppearance.BorderColor = Gruvbox.WarningReset;
+            _toolTip.SetToolTip(_btnStopAd, "Immediately stop active ad break and resume regular media");
             _btnStopAd.Click += (s, e) => StopAdAction();
 
-            // Row 2: Automatic Scheduling (Auto Breaks, Interval, Ads / Break, Start, Countdown, State)
-            _chkAutoBreaks = new CheckBox
+            // Row 2: Automatic Scheduling (Modern Toggle Switch, Interval, Ads/Break, Timer Button, Status)
+            _chkAutoBreaks = new ModernToggleSwitch
             {
-                Text = "Auto Breaks",
                 Checked = _config.AdsAutomaticBreaksEnabled,
-                Location = new Point(14, 53),
-                Width = 104,
-                Font = new Font("Segoe UI", 9.0f),
-                ForeColor = Color.FromArgb(200, 220, 240)
+                Location = new Point(16, 73),
+                Size = new Size(38, 20)
             };
             _chkAutoBreaks.CheckedChanged += (s, e) =>
             {
@@ -2159,24 +3292,37 @@ namespace GlobalBroadcastAutomation.Phase0
                 SaveCurrentStateDebounced();
             };
 
+            var lblAutoBreaks = new Label
+            {
+                Text = "Auto Breaks",
+                Location = new Point(60, 74),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold),
+                ForeColor = Gruvbox.IvoryText,
+                Cursor = Cursors.Hand
+            };
+            lblAutoBreaks.Click += (s, e) => { _chkAutoBreaks.Checked = !_chkAutoBreaks.Checked; };
+
             var lblInterval = new Label
             {
                 Text = "Interval (min):",
-                Location = new Point(122, 55),
+                Location = new Point(156, 75),
                 AutoSize = true,
-                ForeColor = Color.FromArgb(180, 200, 225),
-                Font = new Font("Segoe UI", 8.5f)
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 9.0f)
             };
 
             _numIntervalMin = new NumericUpDown
             {
-                Location = new Point(208, 52),
-                Width = 48,
+                Location = new Point(244, 72),
+                Width = 46,
                 Minimum = 1,
                 Maximum = 360,
                 Value = Math.Max(1, Math.Min(360, _config.AdsIntervalMinutes)),
-                BackColor = Color.FromArgb(35, 40, 52),
-                ForeColor = Color.White
+                BackColor = Color.FromArgb(20, 20, 20),
+                ForeColor = Gruvbox.IvoryText,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.0f)
             };
             _numIntervalMin.ValueChanged += (s, e) =>
             {
@@ -2200,21 +3346,23 @@ namespace GlobalBroadcastAutomation.Phase0
             var lblPerBreak = new Label
             {
                 Text = "Ads / Break:",
-                Location = new Point(268, 55),
+                Location = new Point(304, 75),
                 AutoSize = true,
-                ForeColor = Color.FromArgb(180, 200, 225),
-                Font = new Font("Segoe UI", 8.5f)
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 9.0f)
             };
 
             _numAdsPerBreak = new NumericUpDown
             {
-                Location = new Point(346, 52),
-                Width = 44,
+                Location = new Point(384, 72),
+                Width = 46,
                 Minimum = 1,
                 Maximum = 20,
                 Value = Math.Max(1, Math.Min(20, _config.AdsPerBreak)),
-                BackColor = Color.FromArgb(35, 40, 52),
-                ForeColor = Color.White
+                BackColor = Color.FromArgb(20, 20, 20),
+                ForeColor = Gruvbox.IvoryText,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.0f)
             };
             _numAdsPerBreak.ValueChanged += (s, e) =>
             {
@@ -2224,7 +3372,7 @@ namespace GlobalBroadcastAutomation.Phase0
                 SaveCurrentStateDebounced();
             };
 
-            _btnStartTimer = CreateButton(_config.AdsTimerRunning ? "⏸ Pause" : "▶ Start", 402, 50, 74, 26, (s, e) =>
+            _btnStartTimer = CreateButton("", 448, 70, 92, 26, (s, e) =>
             {
                 if (!_isTimerRunning)
                 {
@@ -2235,51 +3383,39 @@ namespace GlobalBroadcastAutomation.Phase0
                         _timerRemainingSeconds = Math.Max(1, _config.AdsIntervalMinutes) * 60.0;
                     }
                     _lastTimerTickStopwatchTimestamp = Stopwatch.GetTimestamp();
-                    _btnStartTimer.Text = "⏸ Pause";
                 }
                 else
                 {
                     _isTimerRunning = false;
                     _config.AdsTimerRunning = false;
-                    _btnStartTimer.Text = "▶ Start";
                 }
+                UpdateAdsTimerButtonState();
                 UpdateAdsStatusDisplay();
                 SaveCurrentStateDebounced();
             });
+            UpdateAdsTimerButtonState();
             _toolTip.SetToolTip(_btnStartTimer, "Start or pause automatic ad break countdown");
 
             _lblCountdown = new Label
             {
-                Location = new Point(486, 54),
-                Size = new Size(280, 18),
+                Location = new Point(554, 74),
+                Size = new Size(200, 18),
                 Font = new Font("Consolas", 9.0f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(100, 225, 255),
+                ForeColor = Gruvbox.OrangeAccent,
                 Text = "Next break in --:--"
             };
 
             _lblTimerState = new Label
             {
-                Location = new Point(772, 54),
-                Size = new Size(162, 18),
+                Location = new Point(760, 74),
+                Size = new Size(180, 18),
                 Font = new Font("Segoe UI", 9.0f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(80, 220, 120),
+                ForeColor = Gruvbox.SuccessStatus,
                 Text = "● Timer Running"
             };
 
-            // Row 3: Independent Ad Player (Previous, Play/Pause, Next, Timeline, Time, Volume, Info)
-            _btnAdPrev = new Button
-            {
-                Text = "⏮",
-                Location = new Point(14, 80),
-                Size = new Size(32, 28),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(35, 60, 95),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold)
-            };
-            _btnAdPrev.FlatAppearance.BorderColor = Color.FromArgb(65, 100, 150);
-            _toolTip.SetToolTip(_btnAdPrev, "Previous Ad in playlist");
-            _btnAdPrev.Click += (s, e) =>
+            // Row 3: Independent Ad Playout Controls (Matching Section 1)
+            _btnAdPrev = CreateButton("", 16, 107, 36, 32, (s, e) =>
             {
                 if (_adsController == null) return;
                 _adsController.SelectPrevious();
@@ -2295,19 +3431,17 @@ namespace GlobalBroadcastAutomation.Phase0
                         PlayAdFileInBreak(path);
                     }
                 }
-            };
+            });
+            _btnAdPrev.Image = AppIcons.Prev;
+            _btnAdPrev.ImageAlign = ContentAlignment.MiddleCenter;
+            _toolTip.SetToolTip(_btnAdPrev, "Previous Ad");
 
-            _btnAdPlayPause = new Button
+            _btnAdPlayPause = new CircularIconButton
             {
-                Text = "▶",
-                Location = new Point(50, 80),
-                Size = new Size(36, 28),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(42, 85, 145),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 11.0f, FontStyle.Bold)
+                Location = new Point(58, 102),
+                Size = new Size(42, 42),
+                Image = AppIcons.Play
             };
-            _btnAdPlayPause.FlatAppearance.BorderColor = Color.FromArgb(75, 130, 200);
             _toolTip.SetToolTip(_btnAdPlayPause, "Play / Pause Ad");
             _btnAdPlayPause.Click += (s, e) =>
             {
@@ -2318,13 +3452,18 @@ namespace GlobalBroadcastAutomation.Phase0
                         if (_adVideoEngine.IsPlaying)
                         {
                             _adVideoEngine.Pause();
-                            _btnAdPlayPause.Text = "▶";
+                            UpdateAdPlayPauseButtonState(false);
                             AdRecoveryManager.UpdatePlaybackState(false, _adVideoEngine.GetTimeMs());
                         }
                         else
                         {
+                            if (_videoEngine != null && _videoEngine.IsPlaying)
+                            {
+                                _videoEngine.Mute();
+                                _videoEngine.Pause();
+                            }
                             _adVideoEngine.Resume();
-                            _btnAdPlayPause.Text = "❚❚";
+                            UpdateAdPlayPauseButtonState(true);
                             AdRecoveryManager.UpdatePlaybackState(true, _adVideoEngine.GetTimeMs());
                         }
                     }
@@ -2345,19 +3484,7 @@ namespace GlobalBroadcastAutomation.Phase0
                 }
             };
 
-            _btnAdNext = new Button
-            {
-                Text = "⏭",
-                Location = new Point(90, 80),
-                Size = new Size(32, 28),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(35, 60, 95),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold)
-            };
-            _btnAdNext.FlatAppearance.BorderColor = Color.FromArgb(65, 100, 150);
-            _toolTip.SetToolTip(_btnAdNext, "Next Ad in playlist");
-            _btnAdNext.Click += (s, e) =>
+            _btnAdNext = CreateButton("", 106, 107, 36, 32, (s, e) =>
             {
                 if (_adsController == null) return;
                 _adsController.SelectNext();
@@ -2373,12 +3500,24 @@ namespace GlobalBroadcastAutomation.Phase0
                         PlayAdFileInBreak(path);
                     }
                 }
+            });
+            _btnAdNext.Image = AppIcons.Next;
+            _btnAdNext.ImageAlign = ContentAlignment.MiddleCenter;
+            _toolTip.SetToolTip(_btnAdNext, "Next Ad");
+
+            _lblAdPlaybackTime = new Label
+            {
+                Text = "00:00 / 00:00",
+                Location = new Point(156, 114),
+                AutoSize = true,
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Consolas", 9.5f, FontStyle.Bold)
             };
 
             _adProgressBar = new PlayoutProgressBar
             {
-                Location = new Point(128, 87),
-                Size = new Size(250, 14)
+                Location = new Point(260, 117),
+                Size = new Size(380, 14)
             };
             _adProgressBar.SeekRequested += (s, frac) =>
             {
@@ -2389,32 +3528,22 @@ namespace GlobalBroadcastAutomation.Phase0
                 }
             };
 
-            _lblAdPlaybackTime = new Label
-            {
-                Text = "00:00 / 00:00",
-                Location = new Point(384, 85),
-                Size = new Size(92, 18),
-                ForeColor = Color.FromArgb(170, 200, 230),
-                Font = new Font("Consolas", 8.0f)
-            };
-
             var lblAdVol = new Label
             {
-                Text = "Vol:",
-                Location = new Point(482, 85),
+                Text = "🔊",
+                Location = new Point(652, 113),
                 AutoSize = true,
-                ForeColor = Color.FromArgb(160, 180, 200),
-                Font = new Font("Segoe UI", 8.5f)
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 10.0f)
             };
 
-            _trackAdVolume = new TrackBar
+            _trackAdVolume = new ModernSlider
             {
-                Location = new Point(510, 80),
-                Size = new Size(90, 24),
+                Location = new Point(678, 117),
+                Size = new Size(130, 14),
                 Minimum = 0,
                 Maximum = 100,
-                Value = Math.Max(0, Math.Min(100, _config.AdsVolumePercent)),
-                TickStyle = TickStyle.None
+                Value = Math.Max(0, Math.Min(100, _config.AdsVolumePercent))
             };
             _trackAdVolume.ValueChanged += (s, e) =>
             {
@@ -2428,59 +3557,162 @@ namespace GlobalBroadcastAutomation.Phase0
             _lblAdVolumePercent = new Label
             {
                 Text = _config.AdsVolumePercent + "%",
-                Location = new Point(604, 85),
-                Size = new Size(38, 18),
-                ForeColor = Color.FromArgb(160, 200, 240),
-                Font = new Font("Consolas", 8.5f)
+                Location = new Point(816, 114),
+                AutoSize = true,
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold)
             };
 
             _lblAdCurrentInfo = new Label
             {
-                Location = new Point(646, 85),
-                Size = new Size(288, 18),
-                ForeColor = Color.FromArgb(180, 225, 255),
-                Font = new Font("Consolas", 8.5f, FontStyle.Bold),
+                Location = new Point(874, 114),
+                Size = new Size(140, 18),
+                ForeColor = Gruvbox.SecondaryText,
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
                 Text = "Ad: Standby"
             };
 
             grpAds.Controls.AddRange(new Control[]
             {
-                _chkAdsEnabled, _txtAdsFolder, _btnBrowseAds, _btnRefreshAds, _btnStopAd,
-                _chkAutoBreaks, lblInterval, _numIntervalMin, lblPerBreak, _numAdsPerBreak,
+                _chkAdsEnabled, lblEnableAds, _txtAdsFolder, _btnBrowseAds, _btnRefreshAds, _btnStopAd,
+                _chkAutoBreaks, lblAutoBreaks, lblInterval, _numIntervalMin, lblPerBreak, _numAdsPerBreak,
                 _btnStartTimer, _lblCountdown, _lblTimerState,
-                _btnAdPrev, _btnAdPlayPause, _btnAdNext, _adProgressBar, _lblAdPlaybackTime,
+                _btnAdPrev, _btnAdPlayPause, _btnAdNext, _lblAdPlaybackTime, _adProgressBar,
                 lblAdVol, _trackAdVolume, _lblAdVolumePercent, _lblAdCurrentInfo
             });
 
             // =========================================================================
-            // Section 4: Live Diagnostic Log Console
+            // Section 4: System Status, As-Run Proof-of-Play & Web Remote Controller
             // =========================================================================
-            var grpLogs = CreateGroupBox("4. Real-Time Playout && SWF Renderer Log", 10, y, 945, 210);
-            var btnOpenLogs = CreateButton("Open Logs Folder", 802, 14, 130, 24, (s, e) =>
+            var grpSection4 = CreateGroupBox("As-Run Proof Logs & Remote Web Automation", 10, y, 1020, 74, Gruvbox.Border, 4, "As-Run Proof Logs & Remote Web Automation");
+            _grpSection4Ref = grpSection4;
+            y += 82;
+
+            _btnUnlockRemote = CreateButton(" Unlock URL", 16, 32, 115, 28, (s, e) =>
+            {
+                if (_isRemoteUrlUnlocked)
+                {
+                    _isRemoteUrlUnlocked = false;
+                    UpdateRemoteLockUI();
+                }
+                else
+                {
+                    PromptRemoteUnlock();
+                }
+            });
+            _btnUnlockRemote.Image = AppIcons.Unlock;
+            _btnUnlockRemote.TextImageRelation = TextImageRelation.ImageBeforeText;
+
+            _lblRemoteUrl = new Label
+            {
+                Text = "🔒 Remote URL Protected (Click 'Unlock URL')",
+                Location = new Point(138, 36),
+                Size = new Size(205, 20),
+                ForeColor = Gruvbox.OrangeAccent,
+                Font = new Font("Consolas", 9.0f, FontStyle.Bold)
+            };
+
+            _btnCopyRemote = CreateButton("📋 Copy", 348, 32, 68, 28, (s, e) =>
+            {
+                if (!_isRemoteUrlUnlocked) { PromptRemoteUnlock(); return; }
+                try
+                {
+                    if (_webRemoteServer != null)
+                    {
+                        string u = _webRemoteServer.GetDisplayUrl();
+                        Clipboard.SetText(u);
+                        MessageBox.Show(this, "Copied Web Remote URL to clipboard:\r\n\r\n" + u, "Remote URL Copied", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                }
+                catch { }
+            });
+            _btnCopyRemote.Visible = false;
+
+            _btnOpenRemote = CreateButton("🌐 Open", 420, 32, 68, 28, (s, e) =>
+            {
+                if (!_isRemoteUrlUnlocked) { PromptRemoteUnlock(); return; }
+                try
+                {
+                    if (_webRemoteServer != null)
+                    {
+                        Process.Start(_webRemoteServer.GetDisplayUrl());
+                    }
+                }
+                catch { }
+            });
+            _btnOpenRemote.Visible = false;
+
+            _btnChangePassword = CreateButton("🔑 Pass", 492, 32, 70, 28, (s, e) =>
+            {
+                if (!_isRemoteUrlUnlocked) { PromptRemoteUnlock(); return; }
+                PromptChangePassword();
+            });
+            _btnChangePassword.Visible = false;
+
+            var btnOpenProof = CreateButton(" As-Run", 568, 32, 85, 28, (s, e) =>
+            {
+                OpenWindowsExplorerSafe(AdProofOfPlayLogger.ProofDirectory);
+            });
+            btnOpenProof.Image = AppIcons.Folder;
+            btnOpenProof.TextImageRelation = TextImageRelation.ImageBeforeText;
+            _toolTip.SetToolTip(btnOpenProof, "Open Broadcast As-Run Proof-of-Play CSV logs folder");
+
+            var btnOpenLogs = CreateButton(" Logs", 658, 32, 78, 28, (s, e) =>
             {
                 OpenWindowsExplorerSafe(Logger.LogDirectory);
             });
-            _txtLogs = new TextBox
+            btnOpenLogs.Image = AppIcons.Folder;
+            btnOpenLogs.TextImageRelation = TextImageRelation.ImageBeforeText;
+            _toolTip.SetToolTip(btnOpenLogs, "Open Application Diagnostic Logs folder");
+
+            _btnToggleAutoStartup = CreateButton(WindowsAutoStartupHelper.IsEnabled() ? " Auto-Launch: ON" : " Auto-Launch: OFF", 742, 32, 168, 28, (s, e) =>
             {
-                Location = new Point(12, 42),
-                Size = new Size(920, 158),
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                BackColor = Color.FromArgb(14, 17, 22),
-                ForeColor = Color.FromArgb(200, 220, 240),
-                Font = new Font("Consolas", 8.5f)
-            };
-            grpLogs.Controls.Add(btnOpenLogs);
-            grpLogs.Controls.Add(_txtLogs);
+                bool nowEnabled = !WindowsAutoStartupHelper.IsEnabled();
+                WindowsAutoStartupHelper.SetEnabled(nowEnabled);
+                _config.AutoLaunchOnStartup = nowEnabled;
+                SaveCurrentStateDebounced();
+                _btnToggleAutoStartup.Text = nowEnabled ? " Auto-Launch: ON" : " Auto-Launch: OFF";
+                _btnToggleAutoStartup.BackColor = nowEnabled ? Gruvbox.Green : Gruvbox.Bg3;
+                _btnToggleAutoStartup.ForeColor = nowEnabled ? Color.FromArgb(20, 22, 23) : Gruvbox.FgMuted;
+            });
+            _btnToggleAutoStartup.BackColor = WindowsAutoStartupHelper.IsEnabled() ? Gruvbox.Green : Gruvbox.Bg3;
+            _btnToggleAutoStartup.Image = AppIcons.Bolt;
+            _btnToggleAutoStartup.TextImageRelation = TextImageRelation.ImageBeforeText;
+            _btnToggleAutoStartup.ForeColor = WindowsAutoStartupHelper.IsEnabled() ? Color.FromArgb(20, 22, 23) : Gruvbox.FgMuted;
+
+            var btnManageLic = CreateButton(" License", 916, 32, 88, 28, (s, e) =>
+            {
+                HardwareLicenseManager.PromptActivationDialog(this);
+                UpdateLicenseBadgeState();
+            });
+            btnManageLic.Image = AppIcons.Key;
+            btnManageLic.TextImageRelation = TextImageRelation.ImageBeforeText;
+
+            // These two text labels are removed from screen per user request (kept in memory for code safety)
+            _lblStatusStrip = new Label { Visible = false };
+            _lblSection4License = new Label { Visible = false };
+
+            grpSection4.Controls.AddRange(new Control[] {
+                _btnUnlockRemote, _lblRemoteUrl, _btnCopyRemote, _btnOpenRemote, _btnChangePassword,
+                btnOpenProof, btnOpenLogs, _btnToggleAutoStartup, btnManageLic
+            });
+            UpdateRemoteLockUI();
 
             mainContainer.Controls.Add(grpVideo);
             mainContainer.Controls.Add(grpSwf);
             mainContainer.Controls.Add(grpAds);
-            mainContainer.Controls.Add(grpLogs);
+            mainContainer.Controls.Add(grpSection4);
+
+            SetupCollapsibleSection(grpVideo, "Media Playout", 186, Gruvbox.PanelBg, Gruvbox.OrangeAccent);
+            SetupCollapsibleSection(grpSwf, "Overlay", 244, Gruvbox.PanelBg, Gruvbox.OrangeAccent);
+            SetupCollapsibleSection(grpAds, "Commercials Ads Playout Scheduling", 154, Gruvbox.PanelBg, Gruvbox.OrangeAccent);
+            SetupCollapsibleSection(grpSection4, "As-Run Proof Logs & Remote Web Automation", 74, Gruvbox.PanelBg, Gruvbox.OrangeAccent);
+            RelayoutSections();
+            UpdateLicenseBadgeState();
 
             Controls.Add(mainContainer);
             Controls.Add(headerPanel);
+            if (_layoutTopRightHeader != null) _layoutTopRightHeader();
         }
 
         private SwfFolderUiBinding BuildSwfFolderRow(
@@ -2499,13 +3731,11 @@ namespace GlobalBroadcastAutomation.Phase0
                 Controller = controller
             };
 
-            var chkEnable = new CheckBox
+            var chkEnable = new ModernToggleSwitch
             {
-                Text = title,
                 Checked = initialEnabled,
-                Location = new Point(14, rowY + 3),
-                Width = 104,
-                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold)
+                Location = new Point(16, rowY + 1),
+                Size = new Size(38, 20)
             };
             chkEnable.CheckedChanged += (s, e) =>
             {
@@ -2519,12 +3749,26 @@ namespace GlobalBroadcastAutomation.Phase0
                 SaveCurrentStateDebounced();
             };
 
+            var lblTitle = new Label
+            {
+                Text = title,
+                Location = new Point(60, rowY + 2),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 9.0f, FontStyle.Bold),
+                ForeColor = Gruvbox.IvoryText,
+                Cursor = Cursors.Hand
+            };
+            lblTitle.Click += (s, e) => { chkEnable.Checked = !chkEnable.Checked; };
+
             var txtPath = new TextBox
             {
-                Location = new Point(118, rowY + 1),
-                Width = 530,
-                BackColor = Color.FromArgb(35, 40, 52),
-                ForeColor = Color.White,
+                Location = new Point(156, rowY),
+                Width = 688,
+                Height = 26,
+                BackColor = Color.FromArgb(20, 20, 20),
+                ForeColor = Gruvbox.IvoryText,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Segoe UI", 9.0f),
                 Text = initialPath ?? string.Empty
             };
 
@@ -2572,14 +3816,14 @@ namespace GlobalBroadcastAutomation.Phase0
                 else if (!string.IsNullOrEmpty(path))
                 {
                     binding.LblStatus.Text = "Warning: Folder currently unavailable: " + path;
-                    binding.LblStatus.ForeColor = Color.FromArgb(255, 180, 80);
+                    binding.LblStatus.ForeColor = Gruvbox.WarningReset;
                 }
                 else
                 {
                     slot.Unload();
                     controller.SetFolder(string.Empty);
                     binding.LblStatus.Text = "No folder configured";
-                    binding.LblStatus.ForeColor = Color.FromArgb(145, 160, 180);
+                    binding.LblStatus.ForeColor = Gruvbox.SecondaryText;
                 }
                 SaveCurrentStateDebounced();
             };
@@ -2595,18 +3839,23 @@ namespace GlobalBroadcastAutomation.Phase0
             };
             txtPath.Leave += (s, e) => commitSlot();
 
-            // Standard Windows File Explorer opener directly
-            var btnBrowse = CreateButton("Browse Folder...", 654, rowY - 1, 115, 25, (s, e) =>
+            var btnBrowse = CreateButton("", 854, rowY, 34, 26, (s, e) =>
             {
                 OpenWindowsExplorerSafe(txtPath.Text);
             });
+            btnBrowse.Image = AppIcons.Folder;
+            btnBrowse.ImageAlign = ContentAlignment.MiddleCenter;
+            if (_toolTip != null) _toolTip.SetToolTip(btnBrowse, "Browse Folder");
 
-            var btnRefresh = CreateButton("Refresh", 775, rowY - 1, 75, 25, (s, e) =>
+            var btnRefresh = CreateButton("", 894, rowY, 34, 26, (s, e) =>
             {
                 controller.RefreshPlaylist(false);
             });
+            btnRefresh.Image = AppIcons.Refresh;
+            btnRefresh.ImageAlign = ContentAlignment.MiddleCenter;
+            if (_toolTip != null) _toolTip.SetToolTip(btnRefresh, "Refresh Files");
 
-            var btnReset = CreateButton("Reset", 856, rowY - 1, 75, 25, (s, e) =>
+            var btnReset = CreateButton("", 934, rowY, 34, 26, (s, e) =>
             {
                 if (isTickerSlot)
                 {
@@ -2624,15 +3873,18 @@ namespace GlobalBroadcastAutomation.Phase0
                 _outputForm.RaiseOverlayInteractionUpdated();
                 if (!_isInitializing) SaveCurrentStateDebounced();
             });
+            btnReset.Image = CreateRedResetIcon();
+            btnReset.ImageAlign = ContentAlignment.MiddleCenter;
+            if (_toolTip != null) _toolTip.SetToolTip(btnReset, "Reset Position & Scale to Default");
 
             var lblStatus = new Label
             {
-                Text = "Status: Waiting for folder...",
-                Location = new Point(118, rowY + 26),
-                Width = 810,
+                Text = "Active 1/1: Waiting for folder...",
+                Location = new Point(156, rowY + 26),
+                Width = 688,
                 Height = 16,
-                ForeColor = Color.FromArgb(130, 220, 255),
-                Font = new Font("Consolas", 8.5f)
+                ForeColor = Gruvbox.SecondaryText,
+                Font = new Font("Segoe UI", 8.5f)
             };
 
             binding.ChkEnable = chkEnable;
@@ -2644,7 +3896,7 @@ namespace GlobalBroadcastAutomation.Phase0
 
             parent.Controls.AddRange(new Control[]
             {
-                chkEnable, txtPath, btnBrowse, btnRefresh, btnReset, lblStatus
+                chkEnable, lblTitle, txtPath, btnBrowse, btnRefresh, btnReset, lblStatus
             });
 
             return binding;
@@ -2654,23 +3906,17 @@ namespace GlobalBroadcastAutomation.Phase0
         {
             if (_btnPlayPause == null || _videoEngine == null) return;
             bool isPlaying = _videoEngine.IsPlaying;
-            _btnPlayPause.Text = isPlaying ? "❚❚" : "▶";
+            _btnPlayPause.Image = isPlaying ? AppIcons.Pause : AppIcons.Play;
+            _btnPlayPause.Text = "";
+            _btnPlayPause.ImageAlign = ContentAlignment.MiddleCenter;
+            _btnPlayPause.Invalidate();
             if (_toolTip != null)
             {
-                _toolTip.SetToolTip(_btnPlayPause, isPlaying ? "Pause" : "Play");
+                _toolTip.SetToolTip(_btnPlayPause, isPlaying ? "Pause Playout" : "Start Playout");
             }
-            if (_lblOnAir != null)
+            if (_lblOnAirTitle != null)
             {
-                if (isPlaying)
-                {
-                    _lblOnAir.ForeColor = Color.FromArgb(255, 60, 75);
-                    _lblOnAir.Text = "● ON AIR — GLOBAL BROADCAST AUTOMATION";
-                }
-                else
-                {
-                    _lblOnAir.ForeColor = Color.FromArgb(145, 155, 170);
-                    _lblOnAir.Text = "○ PAUSED — GLOBAL BROADCAST AUTOMATION";
-                }
+                _lblOnAirTitle.ForeColor = isPlaying ? Gruvbox.OrangeAccent : Gruvbox.IvoryText;
             }
         }
 
@@ -2690,6 +3936,37 @@ namespace GlobalBroadcastAutomation.Phase0
             {
                 _progressBar.Position = (float)timeMs / (float)lenMs;
             }
+        }
+
+                        private void UpdateAdsTimerButtonState()
+        {
+            if (_btnStartTimer == null) return;
+            if (_isTimerRunning)
+            {
+                _btnStartTimer.Image = null;
+                _btnStartTimer.Text = "❚❚ Pause";
+                _btnStartTimer.BackColor = Gruvbox.Orange;
+                _btnStartTimer.ForeColor = Color.FromArgb(20, 22, 23);
+                _btnStartTimer.FlatAppearance.BorderColor = Gruvbox.Orange;
+            }
+            else
+            {
+                _btnStartTimer.Image = null;
+                _btnStartTimer.Text = "▶ Start";
+                _btnStartTimer.BackColor = Gruvbox.Green;
+                _btnStartTimer.ForeColor = Color.FromArgb(20, 22, 23);
+                _btnStartTimer.FlatAppearance.BorderColor = Gruvbox.Green;
+            }
+            _btnStartTimer.TextAlign = ContentAlignment.MiddleCenter;
+            _btnStartTimer.Font = new Font("Segoe UI", 9.0f, FontStyle.Bold);
+        }
+
+        private void UpdateAdPlayPauseButtonState(bool isPlaying)
+        {
+            if (_btnAdPlayPause == null) return;
+            _btnAdPlayPause.Image = isPlaying ? AppIcons.Pause : AppIcons.Play;
+            _btnAdPlayPause.Text = "";
+            _btnAdPlayPause.Invalidate();
         }
 
         private void UpdateAdPlaybackProgressUi()
@@ -2732,6 +4009,13 @@ namespace GlobalBroadcastAutomation.Phase0
                 _tickerBinding.ChkEnable.Checked = _tickerSlot.Enabled;
             if (_graphicBinding != null && _graphicSlot != null)
                 _graphicBinding.ChkEnable.Checked = _graphicSlot.Enabled;
+            if (_chkNowPlayingEnabled != null && _nowPlayingSlot != null)
+                _chkNowPlayingEnabled.Checked = _nowPlayingSlot.Enabled;
+            if (_lblNowPlayingStatus != null && _nowPlayingSlot != null)
+            {
+                _lblNowPlayingStatus.Text = string.Format("Pos: ({0}, {1}) | Scale: {2:F0}% | Drag in Edit Mode",
+                    _nowPlayingSlot.CustomX, _nowPlayingSlot.CustomY, _nowPlayingSlot.ScalePercent);
+            }
 
             if (_outputForm != null && _outputForm.OverlayForm != null)
             {
@@ -2742,6 +4026,8 @@ namespace GlobalBroadcastAutomation.Phase0
                     {
                         _radLayoutEditMode.Checked = _outputForm.LayoutEditMode;
                         _radCleanBroadcastMode.Checked = !_outputForm.LayoutEditMode;
+                        if (_swLayoutMode != null) _swLayoutMode.Checked = _outputForm.LayoutEditMode;
+                        if (_swCleanMode != null) _swCleanMode.Checked = !_outputForm.LayoutEditMode;
                     }
                 }
                 finally
@@ -2859,126 +4145,55 @@ namespace GlobalBroadcastAutomation.Phase0
 
             _telemetryTimer.Start();
             _playoutTickTimer.Start();
+
+            // 9. Initialize and launch Web Remote Server (Feature #10)
+            try
+            {
+                _webRemoteServer = new WebRemoteServer(
+                    GetWebRemoteStatus,
+                    HandleWebRemoteAction,
+                    () => (_outputForm != null ? _outputForm.CaptureOutputSnapshotJpeg(640) : null),
+                    () => _config.WebRemoteUsername ?? string.Empty,
+                    () => _config.WebRemotePassword ?? Guid.NewGuid().ToString("N"),
+                    () => _config.WebRemoteAuthRequired,
+                    ChangeWebRemoteCredentials,
+                    GetWebPlaylistSnapshot,
+                    GetWebAdsPlaylistSnapshot,
+                    () => _config.MediaFolderPath,
+                    () => _config.AdsFolderPath,
+                    8080);
+                if (_webRemoteServer.Start())
+                {
+                    UpdateRemoteLockUI();
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("WEB-REMOTE", "Could not start Web Remote Server: " + ex.Message);
+            }
+
+            // 10. Launch 24/7 Watchdog Guardian (Feature #14)
+            if (!_autoTestMode)
+            {
+                WatchdogGuardian.EnsureGuardianRunning();
+            }
+
+            // 11. Ensure Windows Auto-Startup matches saved preference
+            if (_config.AutoLaunchOnStartup && !WindowsAutoStartupHelper.IsEnabled())
+            {
+                WindowsAutoStartupHelper.SetEnabled(true);
+            }
         }
 
         private void CheckAndExecuteCrashRecovery()
         {
             try
             {
-                var recoveryData = AdRecoveryManager.Load();
-                if (recoveryData == null || !recoveryData.IsRecoveryPending)
-                {
-                    return;
-                }
-
-                Logger.Info("RECOVERY", "Discovered pending crash-recovery checkpoint from abnormal termination.");
-
-                if (string.IsNullOrEmpty(recoveryData.CurrentAdFilePath) || !File.Exists(recoveryData.CurrentAdFilePath))
-                {
-                    Logger.Warn("RECOVERY", "Interrupted ad file not found: " + (recoveryData.CurrentAdFilePath ?? "empty") + ". Discarding recovery checkpoint.");
-                    AdRecoveryManager.Clear();
-                    return;
-                }
-
-                int total = Math.Max(1, recoveryData.TotalAdsInBreak);
-                int remaining = Math.Max(1, recoveryData.AdsRemainingInBreak);
-                int breakIndex = Math.Max(1, total - remaining + 1);
-
-                Logger.Info("RECOVERY", string.Format("Initiating crash recovery: Resuming interrupted ad '{0}' at {1:mm\\:ss} ({2} ms), break ad {3}/{4}",
-                    Path.GetFileName(recoveryData.CurrentAdFilePath),
-                    TimeSpan.FromMilliseconds(recoveryData.AdPlaybackPositionMs),
-                    recoveryData.AdPlaybackPositionMs,
-                    breakIndex,
-                    total));
-
-                // 1. Pause regular media immediately if playing
-                if (_videoEngine != null && _videoEngine.IsPlaying)
-                {
-                    _videoEngine.Pause();
-                }
-
-                // 2. Set active break parameters
-                _isAdBreakActive = true;
-                _currentAdBreakTargetCount = total;
-                _currentAdBreakIndex = breakIndex;
-                _currentAdFilePath = recoveryData.CurrentAdFilePath;
-
-                if (_adsController != null)
-                {
-                    _adsController.SelectFile(recoveryData.CurrentAdFilePath);
-                }
-
-                // 3. Hide ticker and graphic on broadcast output, show ad viewport
-                if (_outputForm != null)
-                {
-                    _outputForm.IsAdBreakActive = true;
-                }
-
-                // 4. Play the interrupted ad video and seek to saved position
-                bool ok = _adVideoEngine.LoadAndPlay(recoveryData.CurrentAdFilePath, false);
-                if (ok)
-                {
-                    long targetSeekMs = recoveryData.AdPlaybackPositionMs;
-                    if (targetSeekMs > 1000)
-                    {
-                        _pendingAdResumeTimeMs = targetSeekMs;
-                        _pendingAdResumeFilePath = recoveryData.CurrentAdFilePath;
-                        _adSeekRetryCount = 0;
-
-                        ThreadPool.QueueUserWorkItem(_ =>
-                        {
-                            Thread.Sleep(300);
-                            try
-                            {
-                                if (_adVideoEngine != null && _isAdBreakActive)
-                                {
-                                    _adVideoEngine.SetTimeMs(targetSeekMs);
-                                    Logger.Info("RECOVERY", "Initial seek for recovered ad player to " + targetSeekMs + " ms.");
-                                }
-                            }
-                            catch { }
-                        });
-                    }
-
-                    if (!recoveryData.IsAdPlaying)
-                    {
-                        ThreadPool.QueueUserWorkItem(_ =>
-                        {
-                            Thread.Sleep(450);
-                            try
-                            {
-                                if (_adVideoEngine != null && _isAdBreakActive)
-                                {
-                                    _adVideoEngine.Pause();
-                                    if (InvokeRequired)
-                                        BeginInvoke(new Action(() => { if (_btnAdPlayPause != null) _btnAdPlayPause.Text = "▶"; }));
-                                    else if (_btnAdPlayPause != null)
-                                        _btnAdPlayPause.Text = "▶";
-                                }
-                            }
-                            catch { }
-                        });
-                    }
-                    else
-                    {
-                        if (_btnAdPlayPause != null) _btnAdPlayPause.Text = "❚❚";
-                    }
-
-                    UpdateAdsStatusDisplay();
-                }
-                else
-                {
-                    Logger.Warn("RECOVERY", "Failed to load recovered ad video. Terminating recovery break.");
-                    FinishAdBreak();
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Error("RECOVERY", "Exception during crash recovery: " + ex.Message, ex);
                 AdRecoveryManager.Clear();
-                FinishAdBreak();
             }
+            catch { }
         }
+
 
         private void RestoreOverlaySlotSettings()
         {
@@ -3015,12 +4230,26 @@ namespace GlobalBroadcastAutomation.Phase0
                 _graphicSlot.UpdateActualRenderRect(cw, ch);
             }
             _graphicSlot.Enabled = _config.GraphicEnabled;
+
+            // Now Playing Slot Position & Scale
+            int npX = _config.NowPlayingCustomX > 0 ? _config.NowPlayingCustomX : 60;
+            int npY = _config.NowPlayingCustomY > 0 ? _config.NowPlayingCustomY : 80;
+            float npScale = _config.NowPlayingScalePercent > 0 ? _config.NowPlayingScalePercent : 100.0f;
+            _nowPlayingSlot.SetCustomPositionAndScale(npX, npY, npScale, cw, ch);
+            _nowPlayingSlot.Enabled = _config.NowPlayingEnabled;
+            _nowPlayingSlot.UpdateActualRenderRect(cw, ch);
+            _outputForm.ConfigureNowPlaying(
+                _config.NowPlayingEnabled,
+                _config.NowPlayingIntervalMinutes,
+                _config.NowPlayingDurationSeconds,
+                _config.NowPlayingTextPercent > 0 ? _config.NowPlayingTextPercent : 100);
         }
 
         private void StartPlayoutSources()
         {
             // Media Playout Source
             _mediaController.IsEnabled = _config.MediaEnabled;
+            _mediaController.IsShuffleEnabled = _config.MediaShuffleEnabled;
             string savedMediaFolder = NormalizeDirectoryPath(_config.MediaFolderPath);
             if (!string.IsNullOrEmpty(savedMediaFolder))
             {
@@ -3028,6 +4257,11 @@ namespace GlobalBroadcastAutomation.Phase0
                 if (Directory.Exists(savedMediaFolder))
                 {
                     _mediaController.SetFolder(savedMediaFolder, _config.MediaAutoPlay && _config.MediaEnabled, _config.LastPlayedMediaFile, _config.MediaCurrentIndex);
+                    if (!_config.MediaEnabled && _lblMediaStatus != null)
+                    {
+                        _lblMediaStatus.Text = "Media Playout Disabled (Toggle Switch OFF)";
+                        _lblMediaStatus.ForeColor = Gruvbox.SecondaryText;
+                    }
                 }
                 else
                 {
@@ -3038,27 +4272,12 @@ namespace GlobalBroadcastAutomation.Phase0
             }
             else
             {
-                // First run without saved configuration: use fallback demo asset
-                string defFolder = string.Empty;
-                if (Directory.Exists(defFolder))
+                _txtMediaFolder.Text = string.Empty;
+                _mediaController.SetFolder(string.Empty, false);
+                if (_lblMediaStatus != null)
                 {
-                    _txtMediaFolder.Text = defFolder;
-                    _config.MediaFolderPath = defFolder;
-                    _mediaController.SetFolder(defFolder, true);
-                    _config.SaveDebounced();
-                }
-                else
-                {
-                    string defFile = FindDefaultMp4File();
-                    if (!string.IsNullOrEmpty(defFile) && File.Exists(defFile))
-                    {
-                        string dir = Path.GetDirectoryName(defFile);
-                        _txtMediaFolder.Text = dir;
-                        _config.MediaFolderPath = dir;
-                        _config.LastPlayedMediaFile = defFile;
-                        _mediaController.SetFolder(dir, true, defFile);
-                        _config.SaveDebounced();
-                    }
+                    _lblMediaStatus.Text = "No folder configured";
+                    _lblMediaStatus.ForeColor = Gruvbox.SecondaryText;
                 }
             }
 
@@ -3279,13 +4498,12 @@ namespace GlobalBroadcastAutomation.Phase0
             }
             else
             {
-                string preferred = string.Empty;
-                if (Directory.Exists(preferred))
+                _txtAdsFolder.Text = string.Empty;
+                _adsController.SetFolder(string.Empty, false);
+                if (_lblAdCurrentInfo != null)
                 {
-                    _txtAdsFolder.Text = preferred;
-                    _config.AdsFolderPath = preferred;
-                    _adsController.SetFolder(preferred, false);
-                    _config.SaveDebounced();
+                    _lblAdCurrentInfo.Text = "No folder configured";
+                    _lblAdCurrentInfo.ForeColor = Gruvbox.SecondaryText;
                 }
             }
             UpdateAdsStatusDisplay();
@@ -3298,6 +4516,7 @@ namespace GlobalBroadcastAutomation.Phase0
             // Media
             _config.MediaFolderPath = NormalizeDirectoryPath(_txtMediaFolder != null ? _txtMediaFolder.Text : _config.MediaFolderPath);
             _config.MediaEnabled = _chkAutoMedia != null && _chkAutoMedia.Checked;
+            _config.MediaShuffleEnabled = _chkMediaShuffle != null && _chkMediaShuffle.Checked;
             _config.MediaVolumePercent = _trackVolume != null ? _trackVolume.Value : _config.MediaVolumePercent;
             _config.OutputDisplayIndex = _cmbDisplays != null ? _cmbDisplays.SelectedIndex : 0;
             _config.FullscreenHdmi = _chkFullscreen != null && _chkFullscreen.Checked;
@@ -3349,6 +4568,18 @@ namespace GlobalBroadcastAutomation.Phase0
                 _config.GraphicCustomY = _graphicSlot.CustomY;
                 _config.GraphicScalePercent = _graphicSlot.ScalePercent;
                 _config.GraphicPreset = (int)_graphicSlot.Preset;
+            }
+
+            // Now Playing
+            if (_nowPlayingSlot != null)
+            {
+                _config.NowPlayingEnabled = _chkNowPlayingEnabled != null ? _chkNowPlayingEnabled.Checked : _nowPlayingSlot.Enabled;
+                _config.NowPlayingIntervalMinutes = _numNowPlayingInterval != null ? (int)_numNowPlayingInterval.Value : _config.NowPlayingIntervalMinutes;
+                _config.NowPlayingDurationSeconds = _numNowPlayingDuration != null ? (int)_numNowPlayingDuration.Value : _config.NowPlayingDurationSeconds;
+                _config.NowPlayingTextPercent = _numNowPlayingTextPercent != null ? (int)_numNowPlayingTextPercent.Value : _config.NowPlayingTextPercent;
+                _config.NowPlayingCustomX = _nowPlayingSlot.CustomX;
+                _config.NowPlayingCustomY = _nowPlayingSlot.CustomY;
+                _config.NowPlayingScalePercent = _nowPlayingSlot.ScalePercent;
             }
 
             // Ads
@@ -3441,8 +4672,16 @@ namespace GlobalBroadcastAutomation.Phase0
 
         public void SetLayoutEditMode(bool enabled)
         {
-            if (enabled) _radLayoutEditMode.Checked = true;
-            else _radCleanBroadcastMode.Checked = true;
+            if (enabled)
+            {
+                if (_radLayoutEditMode != null) _radLayoutEditMode.Checked = true;
+                if (_swLayoutMode != null) _swLayoutMode.Checked = true;
+            }
+            else
+            {
+                if (_radCleanBroadcastMode != null) _radCleanBroadcastMode.Checked = true;
+                if (_swCleanMode != null) _swCleanMode.Checked = true;
+            }
         }
 
         public void GetSlotUiValues(string slotName, out int uiX, out int uiY, out float uiScalePercent)
@@ -3529,6 +4768,29 @@ namespace GlobalBroadcastAutomation.Phase0
                 }
 
                 UpdatePlaybackProgressUi();
+
+                // Up Next badge trigger: 30s before current track finishes
+                if (!_isAdBreakActive && _config.NowPlayingEnabled && !_hasTriggeredUpNextForCurrentTrack
+                    && _videoEngine != null && _videoEngine.IsPlaying && _mediaController != null && _mediaController.ItemCount > 1)
+                {
+                    long totalMs = _videoEngine.GetLengthMs();
+                    long curMs = _videoEngine.GetTimeMs();
+                    if (totalMs > 45000)
+                    {
+                        long remainMs = totalMs - curMs;
+                        if (remainMs <= 30000 && remainMs > 10000)
+                        {
+                            _hasTriggeredUpNextForCurrentTrack = true;
+                            string nextFile = _mediaController.GetNextFilePath();
+                            if (!string.IsNullOrEmpty(nextFile))
+                            {
+                                string nextTitle = Path.GetFileNameWithoutExtension(nextFile);
+                                _outputForm.TriggerUpNextDisplay(nextTitle, _config.NowPlayingDurationSeconds);
+                                Logger.Info("PLAYOUT-MEDIA", "Triggered Up Next on-air preview: " + nextTitle);
+                            }
+                        }
+                    }
+                }
             }
 
             if (_adVideoEngine != null)
@@ -3635,8 +4897,11 @@ namespace GlobalBroadcastAutomation.Phase0
             _lastCpuSampleWall = now;
 
             double workingSetMb = _currentProcess.WorkingSet64 / (1024.0 * 1024.0);
+            _latestCpuPercent = cpuPercent;
+            _latestWorkingSetMb = workingSetMb;
 
-            _lblPerfMetrics.Text = string.Format("CPU: {0:F1}% | RAM: {1:F1} MB", cpuPercent, workingSetMb);
+            _lblPerfMetrics.Text = string.Format("CPU: {0:F1}% | RAM: {1:0} MB", cpuPercent, workingSetMb);
+            if (_layoutTopRightHeader != null) _layoutTopRightHeader();
 
             double privateMb = _currentProcess.PrivateMemorySize64 / (1024.0 * 1024.0);
             uint gdiObjects = GetGuiResources(_currentProcess.Handle, 0);
@@ -3723,13 +4988,873 @@ namespace GlobalBroadcastAutomation.Phase0
 
         private void AppendLogLineThreadSafe(string line)
         {
-            if (IsDisposed || _txtLogs == null || _txtLogs.IsDisposed) return;
+            if (IsDisposed || _lblStatusStrip == null || _lblStatusStrip.IsDisposed) return;
             if (InvokeRequired)
             {
                 try { BeginInvoke(new Action<string>(AppendLogLineThreadSafe), line); } catch { }
                 return;
             }
-            _txtLogs.AppendText(line + Environment.NewLine);
+            _lblStatusStrip.Text = line;
+            if (line.Contains("[ERROR]") || line.Contains("[WARN]"))
+            {
+                _lastAlertMessage = line;
+            }
+        }
+
+                private void UpdateRemoteLockUI()
+        {
+            if (_btnUnlockRemote == null || _lblRemoteUrl == null) return;
+
+            if (_isRemoteUrlUnlocked)
+            {
+                _btnUnlockRemote.Image = AppIcons.Unlock;
+                _btnUnlockRemote.TextImageRelation = TextImageRelation.ImageBeforeText;
+                _btnUnlockRemote.Text = " Lock URL";
+                _btnUnlockRemote.Size = new Size(115, 28);
+                _btnUnlockRemote.BackColor = Gruvbox.Bg3;
+                _btnUnlockRemote.ForeColor = Gruvbox.Fg0;
+
+                _lblRemoteUrl.Location = new Point(135, 40);
+                _lblRemoteUrl.Size = new Size(210, 20);
+                _lblRemoteUrl.Text = (_webRemoteServer != null ? _webRemoteServer.GetDisplayUrl() : string.Empty);
+                _lblRemoteUrl.ForeColor = Gruvbox.Aqua;
+
+                if (_btnCopyRemote != null)
+                {
+                    _btnCopyRemote.Location = new Point(350, 36);
+                    _btnCopyRemote.Size = new Size(68, 28);
+                    _btnCopyRemote.Text = "📋 Copy";
+                    _btnCopyRemote.Visible = true;
+                    _btnCopyRemote.Enabled = true;
+                }
+
+                if (_btnOpenRemote != null)
+                {
+                    _btnOpenRemote.Location = new Point(424, 36);
+                    _btnOpenRemote.Size = new Size(68, 28);
+                    _btnOpenRemote.Text = "🌐 Open";
+                    _btnOpenRemote.Visible = true;
+                    _btnOpenRemote.Enabled = true;
+                }
+
+                if (_btnChangePassword != null)
+                {
+                    _btnChangePassword.Location = new Point(498, 36);
+                    _btnChangePassword.Size = new Size(72, 28);
+                    _btnChangePassword.Text = "🔑 Pass";
+                    _btnChangePassword.Visible = true;
+                    _btnChangePassword.Enabled = true;
+                }
+            }
+            else
+            {
+                _btnUnlockRemote.Image = AppIcons.Unlock;
+                _btnUnlockRemote.TextImageRelation = TextImageRelation.ImageBeforeText;
+                _btnUnlockRemote.Text = " Unlock URL";
+                _btnUnlockRemote.Size = new Size(115, 28);
+                _btnUnlockRemote.BackColor = Gruvbox.Bg3;
+                _btnUnlockRemote.ForeColor = Gruvbox.Fg0;
+
+                _lblRemoteUrl.Location = new Point(135, 40);
+                _lblRemoteUrl.Size = new Size(420, 20);
+                _lblRemoteUrl.Text = "🔒 Remote URL Protected (Click 'Unlock URL')";
+                _lblRemoteUrl.ForeColor = Gruvbox.Orange;
+
+                if (_btnCopyRemote != null) { _btnCopyRemote.Visible = false; _btnCopyRemote.Enabled = false; }
+                if (_btnOpenRemote != null) { _btnOpenRemote.Visible = false; _btnOpenRemote.Enabled = false; }
+                if (_btnChangePassword != null) { _btnChangePassword.Visible = false; _btnChangePassword.Enabled = false; }
+                        }
+        }
+
+                private void UpdateLicenseBadgeState()
+        {
+            var lic = HardwareLicenseManager.GetCurrentLicenseStatus();
+            string topText;
+            Color topColor;
+            string sec4Text;
+
+            if (lic.IsValid)
+            {
+                if (lic.IsLifetime)
+                {
+                    topText = "🛡️ License: Lifetime Active";
+                    topColor = Gruvbox.Green;
+                    sec4Text = string.Format("🛡️ ID: {0} (Lifetime Active)", HardwareLicenseManager.GetMachineId());
+                }
+                else if (lic.ExpiryDateUtc.HasValue)
+                {
+                    TimeSpan rem = lic.ExpiryDateUtc.Value - DateTime.UtcNow;
+                    int days = Math.Max(0, (int)rem.TotalDays);
+                    string durStr = days >= 365 
+                        ? string.Format("{0:0.#} Years Left", (double)days / 365.25)
+                        : (days >= 30 ? string.Format("{0:0.#} Months Left", (double)days / 30.0) : string.Format("{0} Days Left", days));
+                    
+                    topText = string.Format("🛡️ License: {0} (Exp: {1:yyyy-MM-dd})", durStr, lic.ExpiryDateUtc.Value);
+                    topColor = (days < 14) ? Gruvbox.Orange : Gruvbox.Green;
+                    sec4Text = string.Format("🛡️ ID: {0} ({1})", HardwareLicenseManager.GetMachineId(), durStr);
+                }
+                else
+                {
+                    topText = "🛡️ License: Lifetime Active";
+                    topColor = Gruvbox.Green;
+                    sec4Text = string.Format("🛡️ ID: {0} (Lifetime Active)", HardwareLicenseManager.GetMachineId());
+                }
+            }
+            else
+            {
+                topText = "🛡️ License: Unlicensed / Expired";
+                topColor = Gruvbox.Red;
+                sec4Text = string.Format("🛡️ ID: {0} (Unlicensed)", HardwareLicenseManager.GetMachineId());
+            }
+
+            if (_lblTopLicense != null)
+            {
+                _lblTopLicense.Text = topText;
+                _lblTopLicense.ForeColor = topColor;
+                if (_layoutTopRightHeader != null) _layoutTopRightHeader();
+            }
+            if (_lblSection4License != null)
+            {
+                _lblSection4License.Text = sec4Text;
+                _lblSection4License.ForeColor = lic.IsValid ? Gruvbox.Green : Gruvbox.Red;
+            }
+        }
+
+        private void PromptChangePassword()
+        {
+            using (var dlg = new Form())
+            {
+                dlg.Text = "Change Web Remote Credentials";
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.MaximizeBox = false;
+                dlg.MinimizeBox = false;
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.ClientSize = new Size(380, 240);
+                dlg.BackColor = Color.FromArgb(22, 27, 34);
+                dlg.ForeColor = Color.FromArgb(201, 209, 217);
+                dlg.Font = new Font("Segoe UI", 9f);
+
+                var lblHeader = new Label
+                {
+                    Text = "🔑 Update Web Remote Administrator Credentials:",
+                    Location = new Point(20, 15),
+                    Size = new Size(340, 25),
+                    ForeColor = Color.FromArgb(88, 166, 255),
+                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
+                };
+
+                var lblCurPass = new Label { Text = "Current Pass:", Location = new Point(20, 48), Size = new Size(95, 20) };
+                var txtCurPass = new TextBox { Location = new Point(125, 45), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true };
+
+                var lblUser = new Label { Text = "New Username:", Location = new Point(20, 82), Size = new Size(95, 20) };
+                var txtUser = new TextBox { Location = new Point(125, 79), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Text = _config != null ? (_config.WebRemoteUsername ?? string.Empty) : string.Empty };
+
+                var lblPass = new Label { Text = "New Password:", Location = new Point(20, 116), Size = new Size(95, 20) };
+                var txtPass = new TextBox { Location = new Point(125, 113), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true };
+
+                var lblConfirm = new Label { Text = "Confirm Pass:", Location = new Point(20, 150), Size = new Size(95, 20) };
+                var txtConfirm = new TextBox { Location = new Point(125, 147), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true };
+
+                var btnSave = new Button
+                {
+                    Text = "💾 Save Password",
+                    Location = new Point(125, 190),
+                    Size = new Size(130, 32),
+                    BackColor = Color.FromArgb(35, 134, 54),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                    DialogResult = DialogResult.OK
+                };
+                btnSave.FlatAppearance.BorderSize = 0;
+
+                var btnCancel = new Button
+                {
+                    Text = "Cancel",
+                    Location = new Point(265, 190),
+                    Size = new Size(85, 32),
+                    BackColor = Color.FromArgb(48, 54, 61),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                    DialogResult = DialogResult.Cancel
+                };
+                btnCancel.FlatAppearance.BorderSize = 0;
+
+                dlg.Controls.AddRange(new Control[] { lblHeader, lblCurPass, txtCurPass, lblUser, txtUser, lblPass, txtPass, lblConfirm, txtConfirm, btnSave, btnCancel });
+                dlg.AcceptButton = btnSave;
+                dlg.CancelButton = btnCancel;
+
+                if (dlg.ShowDialog(this) == DialogResult.OK)
+                {
+                    string expPass = _config != null ? (_config.WebRemotePassword ?? Guid.NewGuid().ToString("N")) : Guid.NewGuid().ToString("N");
+                    if (!string.Equals(txtCurPass.Text, expPass, StringComparison.Ordinal))
+                    {
+                        MessageBox.Show(this, "Current password is incorrect. Credentials not changed.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    if (string.IsNullOrEmpty(txtPass.Text))
+                    {
+                        MessageBox.Show(this, "New password cannot be empty.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    if (!string.Equals(txtPass.Text, txtConfirm.Text, StringComparison.Ordinal))
+                    {
+                        MessageBox.Show(this, "New password and Confirm Password do not match.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    ChangeWebRemoteCredentials(txtUser.Text.Trim(), txtPass.Text);
+                    MessageBox.Show(this, "Web Remote credentials changed and saved successfully!", "Credentials Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
+        }
+
+                private List<WebPlaylistItem> GetWebAdsPlaylistSnapshot()
+        {
+            var result = new List<WebPlaylistItem>();
+            if (_adsController == null) return result;
+            var list = _adsController.GetPlaylistSnapshot();
+            int cur = _adsController.CurrentIndex;
+            for (int i = 0; i < list.Count; i++)
+            {
+                string p = list[i];
+                double mb = 0.0;
+                try { if (File.Exists(p)) mb = Math.Round(new FileInfo(p).Length / (1024.0 * 1024.0), 1); } catch { }
+                result.Add(new WebPlaylistItem
+                {
+                    Index = i,
+                    Name = Path.GetFileName(p),
+                    IsPlaying = (_isAdBreakActive && i == cur),
+                    SizeMb = mb
+                });
+            }
+            return result;
+        }
+
+        private List<WebPlaylistItem> GetWebPlaylistSnapshot()
+        {
+            var result = new List<WebPlaylistItem>();
+            if (_mediaController == null) return result;
+            var list = _mediaController.GetPlaylistSnapshot();
+            int cur = _mediaController.CurrentIndex;
+            for (int i = 0; i < list.Count; i++)
+            {
+                string p = list[i];
+                double mb = 0.0;
+                try { if (File.Exists(p)) mb = Math.Round(new FileInfo(p).Length / (1024.0 * 1024.0), 1); } catch { }
+                result.Add(new WebPlaylistItem
+                {
+                    Index = i,
+                    Name = Path.GetFileName(p),
+                    IsPlaying = (i == cur),
+                    SizeMb = mb
+                });
+            }
+            return result;
+        }
+
+        private void ChangeWebRemoteCredentials(string newUser, string newPass)
+        {
+            if (InvokeRequired)
+            {
+                try { Invoke(new Action<string, string>(ChangeWebRemoteCredentials), newUser, newPass); } catch { }
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(newUser))
+            {
+                _config.WebRemoteUsername = newUser.Trim();
+            }
+            if (!string.IsNullOrEmpty(newPass))
+            {
+                _config.WebRemotePassword = newPass;
+            }
+            _config.Save();
+            Logger.Info("WEB-REMOTE", "Credentials updated and persisted to configuration successfully.");
+        }
+
+        private void PromptRemoteUnlock()
+        {
+            using (var dlg = new Form())
+            {
+                dlg.Text = "Web Remote URL Security";
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.MaximizeBox = false;
+                dlg.MinimizeBox = false;
+                dlg.StartPosition = FormStartPosition.CenterParent;
+                dlg.ClientSize = new Size(360, 190);
+                dlg.BackColor = Color.FromArgb(22, 27, 34);
+                dlg.ForeColor = Color.FromArgb(201, 209, 217);
+                dlg.Font = new Font("Segoe UI", 9f);
+
+                var lblHeader = new Label
+                {
+                    Text = "🔒 Enter credentials to unlock and view the Web Remote URL:",
+                    Location = new Point(20, 15),
+                    Size = new Size(320, 32),
+                    ForeColor = Color.FromArgb(88, 166, 255),
+                    Font = new Font("Segoe UI", 9f, FontStyle.Bold)
+                };
+
+                var lblUser = new Label { Text = "Username:", Location = new Point(20, 56), Size = new Size(80, 20) };
+                var txtUser = new TextBox { Location = new Point(105, 53), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+
+                var lblPass = new Label { Text = "Password:", Location = new Point(20, 92), Size = new Size(80, 20) };
+                var txtPass = new TextBox { Location = new Point(105, 89), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true };
+
+                var btnOk = new Button
+                {
+                    Text = "Unlock URL",
+                    Location = new Point(135, 135),
+                    Size = new Size(100, 32),
+                    BackColor = Color.FromArgb(35, 134, 54),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                    DialogResult = DialogResult.OK
+                };
+                btnOk.FlatAppearance.BorderSize = 0;
+
+                var btnCancel = new Button
+                {
+                    Text = "Cancel",
+                    Location = new Point(245, 135),
+                    Size = new Size(85, 32),
+                    BackColor = Color.FromArgb(48, 54, 61),
+                    ForeColor = Color.White,
+                    FlatStyle = FlatStyle.Flat,
+                    DialogResult = DialogResult.Cancel
+                };
+                btnCancel.FlatAppearance.BorderSize = 0;
+
+                dlg.Controls.AddRange(new Control[] { lblHeader, lblUser, txtUser, lblPass, txtPass, btnOk, btnCancel });
+                dlg.AcceptButton = btnOk;
+                dlg.CancelButton = btnCancel;
+
+                if (dlg.ShowDialog(this) == DialogResult.OK)
+                {
+                    string expUser = _config != null ? (_config.WebRemoteUsername ?? string.Empty) : string.Empty;
+                    string expPass = _config != null ? (_config.WebRemotePassword ?? Guid.NewGuid().ToString("N")) : Guid.NewGuid().ToString("N");
+
+                    if (string.Equals(txtUser.Text.Trim(), expUser, StringComparison.Ordinal) &&
+                        string.Equals(txtPass.Text, expPass, StringComparison.Ordinal))
+                    {
+                        _isRemoteUrlUnlocked = true;
+                        UpdateRemoteLockUI();
+                    }
+                    else
+                    {
+                        MessageBox.Show(this, "Incorrect administrator username or password.\nWeb Remote URL remains locked.", "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                }
+            }
+        }
+
+        private WebRemoteStatus GetWebRemoteStatus()
+        {
+            var s = new WebRemoteStatus();
+            try
+            {
+                s.IsPlaying = _videoEngine != null && _videoEngine.IsPlaying;
+                s.CurrentMediaTitle = (_videoEngine != null && !string.IsNullOrEmpty(_videoEngine.CurrentFilePath))
+                    ? Path.GetFileName(_videoEngine.CurrentFilePath)
+                    : (_mediaController != null ? Path.GetFileName(_mediaController.CurrentFilePath) : "No Media");
+                s.MediaElapsedMs = _videoEngine != null ? _videoEngine.GetTimeMs() : 0;
+                s.MediaTotalMs = _videoEngine != null ? _videoEngine.GetLengthMs() : 0;
+                s.MediaVolume = _videoEngine != null ? _videoEngine.Volume : _config.MediaVolumePercent;
+                s.ShuffleEnabled = _config.MediaShuffleEnabled;
+
+                s.IsAdBreakActive = _isAdBreakActive;
+                s.CurrentAdTitle = (_adVideoEngine != null && !string.IsNullOrEmpty(_adVideoEngine.CurrentFilePath))
+                    ? Path.GetFileName(_adVideoEngine.CurrentFilePath)
+                    : (_adsController != null ? Path.GetFileName(_adsController.CurrentFilePath) : "");
+                s.AdElapsedMs = _adVideoEngine != null ? _adVideoEngine.GetTimeMs() : 0;
+                s.AdTotalMs = _adVideoEngine != null ? _adVideoEngine.GetLengthMs() : 0;
+                s.AdVolume = _adVideoEngine != null ? _adVideoEngine.Volume : _config.AdsVolumePercent;
+
+                s.LogoEnabled = _logoSlot != null && _logoSlot.Enabled;
+                s.TickerEnabled = _tickerSlot != null && _tickerSlot.Enabled;
+                s.GraphicEnabled = _graphicSlot != null && _graphicSlot.Enabled;
+                s.NowPlayingEnabled = _config.NowPlayingEnabled;
+                s.NowPlayingInterval = _config.NowPlayingIntervalMinutes;
+                s.NowPlayingDuration = _config.NowPlayingDurationSeconds;
+                s.NowPlayingTextPercent = _config.NowPlayingTextPercent;
+
+                s.AdsEnabled = _config.AdsEnabled;
+                s.VideoAspectIndex = _config.VideoAspectIndex;
+
+                s.MediaActiveText = _lblMediaStatus != null ? _lblMediaStatus.Text : "";
+                s.AdsActiveText = _lblAdCurrentInfo != null ? _lblAdCurrentInfo.Text : "";
+                s.LogoActiveText = (_logoBinding != null && _logoBinding.LblStatus != null) ? _logoBinding.LblStatus.Text : "";
+                s.TickerActiveText = (_tickerBinding != null && _tickerBinding.LblStatus != null) ? _tickerBinding.LblStatus.Text : "";
+                s.GraphicActiveText = (_graphicBinding != null && _graphicBinding.LblStatus != null) ? _graphicBinding.LblStatus.Text : "";
+
+                s.AutoBreaksEnabled = _chkAutoBreaks != null && _chkAutoBreaks.Checked;
+                s.AutoBreaksInterval = _numIntervalMin != null ? (int)_numIntervalMin.Value : _config.AdsIntervalMinutes;
+                s.AdsPerBreak = _numAdsPerBreak != null ? (int)_numAdsPerBreak.Value : _config.AdsPerBreak;
+                s.AdsTimerRunning = _isTimerRunning;
+                s.AdsCountdownText = _lblCountdown != null ? _lblCountdown.Text : "";
+                s.AdsTimerStateText = _lblTimerState != null ? _lblTimerState.Text : "";
+                s.AutoLaunchEnabled = WindowsAutoStartupHelper.IsEnabled();
+
+                var licInfo = HardwareLicenseManager.GetCurrentLicenseStatus();
+                s.MachineId = HardwareLicenseManager.GetMachineId();
+                s.IsLicensed = licInfo.IsValid;
+                s.LicenseStatusText = licInfo.StatusMessage;
+
+                s.DisplayIndex = _cmbDisplays != null ? _cmbDisplays.SelectedIndex : _config.OutputDisplayIndex;
+                s.DisplayCount = Screen.AllScreens.Length;
+                s.CurrentDisplayInfo = string.Format("Display {0} ({1})", s.DisplayIndex + 1, s.DisplayIndex == 0 ? "Primary" : "HDMI");
+                s.FullscreenHdmi = _chkFullscreen != null ? _chkFullscreen.Checked : _config.FullscreenHdmi;
+                s.CanvasResolutionIndex = _cmbOutputResolution != null ? _cmbOutputResolution.SelectedIndex : _config.CanvasResolutionIndex;
+
+                s.CpuPercent = (float)_latestCpuPercent;
+                s.RamMb = (float)_latestWorkingSetMb;
+                s.OnAirStatus = _isAdBreakActive ? "AD BREAK ACTIVE" : (s.IsPlaying ? "ON AIR (PLAYING)" : "PAUSED");
+                s.LastAlert = _lastAlertMessage;
+            }
+            catch { }
+            return s;
+        }
+
+        private void HandleWebRemoteAction(string cmd, string val)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            if (InvokeRequired)
+            {
+                try { Invoke(new Action<string, string>(HandleWebRemoteAction), cmd, val); } catch { }
+                return;
+            }
+
+            try
+            {
+                switch ((cmd ?? "").ToLowerInvariant())
+                {
+                    case "play_pause":
+                        if (_isAdBreakActive)
+                        {
+                            if (_btnAdPlayPause != null) _btnAdPlayPause.PerformClick();
+                        }
+                        else
+                        {
+                            if (_btnPlayPause != null) _btnPlayPause.PerformClick();
+                        }
+                        break;
+
+                    case "next":
+                        if (_isAdBreakActive)
+                        {
+                            if (_btnAdNext != null) _btnAdNext.PerformClick();
+                        }
+                        else
+                        {
+                            if (_btnNext != null) _btnNext.PerformClick();
+                        }
+                        break;
+
+                    case "prev":
+                        if (_isAdBreakActive)
+                        {
+                            if (_btnAdPrev != null) _btnAdPrev.PerformClick();
+                        }
+                        else
+                        {
+                            if (_btnPrevious != null) _btnPrevious.PerformClick();
+                        }
+                        break;
+
+                    case "set_volume":
+                        int v;
+                        if (int.TryParse(val, out v))
+                        {
+                            v = Math.Max(0, Math.Min(100, v));
+                            if (_trackVolume != null) _trackVolume.Value = v;
+                            _config.MediaVolumePercent = v;
+                            if (_videoEngine != null && !_isAdBreakActive) _videoEngine.Volume = v;
+                            if (_lblVolumePercent != null) _lblVolumePercent.Text = v + "%";
+                            SaveCurrentStateDebounced();
+                        }
+                        break;
+
+                    case "set_ad_volume":
+                        int av;
+                        if (int.TryParse(val, out av))
+                        {
+                            av = Math.Max(0, Math.Min(100, av));
+                            if (_trackAdVolume != null) _trackAdVolume.Value = av;
+                            _config.AdsVolumePercent = av;
+                            if (_adVideoEngine != null && _isAdBreakActive) _adVideoEngine.Volume = av;
+                            if (_lblAdVolumePercent != null) _lblAdVolumePercent.Text = av + "%";
+                            SaveCurrentStateDebounced();
+                        }
+                        break;
+
+                    case "toggle_shuffle":
+                        if (_chkMediaShuffle != null)
+                        {
+                            _chkMediaShuffle.Checked = !_chkMediaShuffle.Checked;
+                        }
+                        break;
+
+                    case "trigger_ad":
+                        StartAdBreak(1);
+                        break;
+
+                    case "stop_ad":
+                        StopAdAction();
+                        break;
+
+                    case "toggle_logo":
+                        if (_logoSlot != null)
+                        {
+                            _logoSlot.Enabled = !_logoSlot.Enabled;
+                            SyncAllSlotControlsFromState();
+                            SaveCurrentStateDebounced();
+                        }
+                        break;
+
+                    case "toggle_ticker":
+                        if (_tickerSlot != null)
+                        {
+                            _tickerSlot.Enabled = !_tickerSlot.Enabled;
+                            SyncAllSlotControlsFromState();
+                            SaveCurrentStateDebounced();
+                        }
+                        break;
+
+                    case "toggle_graphic":
+                        if (_graphicSlot != null)
+                        {
+                            _graphicSlot.Enabled = !_graphicSlot.Enabled;
+                            SyncAllSlotControlsFromState();
+                            SaveCurrentStateDebounced();
+                        }
+                        break;
+
+                    case "toggle_now_playing":
+                        if (_chkNowPlayingEnabled != null) _chkNowPlayingEnabled.Checked = !_chkNowPlayingEnabled.Checked;
+                        break;
+
+                    case "trigger_now_playing":
+                        if (_btnPreviewNowPlaying != null) _btnPreviewNowPlaying.PerformClick();
+                        break;
+
+                    case "trigger_up_next":
+                        if (_btnPreviewUpNext != null) _btnPreviewUpNext.PerformClick();
+                        break;
+
+                    case "seek_media":
+                        float f;
+                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out f))
+                        {
+                            f = Math.Max(0.0f, Math.Min(1.0f, f));
+                            _pendingResumeTimeMs = 0;
+                            _pendingResumeFilePath = null;
+                            if (_videoEngine != null) _videoEngine.SetPosition(f);
+                            UpdatePlaybackProgressUi();
+                        }
+                        break;
+
+                    case "seek_ad":
+                        float af;
+                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out af))
+                        {
+                            af = Math.Max(0.0f, Math.Min(1.0f, af));
+                            if (_adVideoEngine != null && _isAdBreakActive) _adVideoEngine.SetPosition(af);
+                            UpdateAdPlaybackProgressUi();
+                        }
+                        break;
+
+                    case "toggle_media_enabled":
+                        if (_chkAutoMedia != null)
+                        {
+                            _chkAutoMedia.Checked = !_chkAutoMedia.Checked;
+                        }
+                        break;
+
+                    case "toggle_ads_enabled":
+                        if (_chkAdsEnabled != null)
+                        {
+                            _chkAdsEnabled.Checked = !_chkAdsEnabled.Checked;
+                        }
+                        break;
+
+                    case "set_aspect":
+                        int asp;
+                        if (int.TryParse(val, out asp))
+                        {
+                            if (_cmbVideoAspect != null && asp >= 0 && asp < _cmbVideoAspect.Items.Count)
+                            {
+                                _cmbVideoAspect.SelectedIndex = asp;
+                            }
+                        }
+                        break;
+
+                    case "set_np_interval":
+                        int npInt;
+                        if (int.TryParse(val, out npInt))
+                        {
+                            if (_numNowPlayingInterval != null)
+                            {
+                                _numNowPlayingInterval.Value = Math.Max(_numNowPlayingInterval.Minimum, Math.Min(_numNowPlayingInterval.Maximum, npInt));
+                            }
+                        }
+                        break;
+
+                    case "set_np_duration":
+                        int npDur;
+                        if (int.TryParse(val, out npDur))
+                        {
+                            if (_numNowPlayingDuration != null)
+                            {
+                                _numNowPlayingDuration.Value = Math.Max(_numNowPlayingDuration.Minimum, Math.Min(_numNowPlayingDuration.Maximum, npDur));
+                            }
+                        }
+                        break;
+
+                    case "set_np_text_percent":
+                        int npPct;
+                        if (int.TryParse(val, out npPct))
+                        {
+                            if (_numNowPlayingTextPercent != null)
+                            {
+                                _numNowPlayingTextPercent.Value = Math.Max(_numNowPlayingTextPercent.Minimum, Math.Min(_numNowPlayingTextPercent.Maximum, npPct));
+                            }
+                        }
+                        break;
+
+                    case "toggle_auto_breaks":
+                        if (_chkAutoBreaks != null) _chkAutoBreaks.Checked = !_chkAutoBreaks.Checked;
+                        break;
+
+                    case "set_ad_interval":
+                        int adInt;
+                        if (int.TryParse(val, out adInt) && _numIntervalMin != null)
+                        {
+                            _numIntervalMin.Value = Math.Max(_numIntervalMin.Minimum, Math.Min(_numIntervalMin.Maximum, adInt));
+                        }
+                        break;
+
+                    case "set_ads_per_break":
+                        int apb;
+                        if (int.TryParse(val, out apb) && _numAdsPerBreak != null)
+                        {
+                            _numAdsPerBreak.Value = Math.Max(_numAdsPerBreak.Minimum, Math.Min(_numAdsPerBreak.Maximum, apb));
+                        }
+                        break;
+
+                    case "toggle_ad_timer":
+                        if (_btnStartTimer != null) _btnStartTimer.PerformClick();
+                        break;
+
+                    case "toggle_auto_launch":
+                        bool curAutostart = WindowsAutoStartupHelper.IsEnabled();
+                        bool targetAutostart = !curAutostart;
+                        WindowsAutoStartupHelper.SetEnabled(targetAutostart);
+                        _config.AutoLaunchOnStartup = targetAutostart;
+                        SaveCurrentStateDebounced();
+                        if (_btnToggleAutoStartup != null)
+                        {
+                            _btnToggleAutoStartup.Text = targetAutostart ? "🚀 Auto-Launch: ON" : "🚀 Auto-Launch: OFF";
+                            _btnToggleAutoStartup.BackColor = targetAutostart ? Color.FromArgb(20, 60, 35) : Color.FromArgb(40, 45, 60);
+                        }
+                        break;
+
+                    case "restart_app":
+                        Logger.Info("WEB-REMOTE", "Restart application requested via remote");
+                        ThreadPool.QueueUserWorkItem(_ =>
+                        {
+                            Thread.Sleep(500); // Flush HTTP 200 response to browser
+                            try
+                            {
+                                // Signal clean exit so the Watchdog supervisor doesn't spawn a conflicting 2nd instance
+                                WatchdogGuardian.SignalCleanExit();
+                            }
+                            catch { }
+
+                            try
+                            {
+                                SaveCurrentStateDebounced();
+                                if (_config != null) _config.FlushPendingSave();
+                            }
+                            catch { }
+
+                            try
+                            {
+                                GlobalTunnelManager.StopTunnel();
+                            }
+                            catch { }
+
+                            try
+                            {
+                                if (_webRemoteServer != null)
+                                {
+                                    try { _webRemoteServer.Dispose(); } catch { }
+                                    _webRemoteServer = null;
+                                }
+                            }
+                            catch { }
+
+                            Thread.Sleep(300);
+
+                            try
+                            {
+                                string currentExe = Application.ExecutablePath;
+                                string appDir = AppDomain.CurrentDomain.BaseDirectory;
+                                var psi = new ProcessStartInfo
+                                {
+                                    FileName = currentExe,
+                                    WorkingDirectory = appDir,
+                                    UseShellExecute = true
+                                };
+                                Process.Start(psi);
+                            }
+                            catch (Exception ex)
+                            {
+                                Logger.Error("RESTART", "Failed to start restarted instance: " + ex.Message);
+                            }
+
+                            Environment.Exit(0);
+                        });
+                        break;
+
+                                        case "play_ad_index":
+                        int adIdx;
+                        if (int.TryParse(val, out adIdx) && _adsController != null)
+                        {
+                            _adsController.SelectIndex(adIdx);
+                            if (!string.IsNullOrEmpty(_adsController.CurrentFilePath))
+                            {
+                                if (!_isAdBreakActive)
+                                {
+                                    StartAdBreak(1);
+                                }
+                                else
+                                {
+                                    PlayAdFileInBreak(_adsController.CurrentFilePath);
+                                }
+                            }
+                        }
+                        break;
+
+                    case "delete_ad_file":
+                        int delAdIdx;
+                        if (int.TryParse(val, out delAdIdx) && _adsController != null)
+                        {
+                            var list = _adsController.GetPlaylistSnapshot();
+                            if (delAdIdx >= 0 && delAdIdx < list.Count)
+                            {
+                                string delPath = list[delAdIdx];
+                                try
+                                {
+                                    if (File.Exists(delPath))
+                                    {
+                                        File.Delete(delPath);
+                                        _adsController.RefreshPlaylist();
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    Logger.Warn("WEB-REMOTE", "Could not delete ad file: " + ex.Message);
+                                }
+                            }
+                        }
+                        break;
+
+                    case "play_media_index":
+                        int pIdx;
+                        if (int.TryParse(val, out pIdx) && _mediaController != null)
+                        {
+                            _mediaController.SelectIndex(pIdx);
+                            if (!string.IsNullOrEmpty(_mediaController.CurrentFilePath))
+                            {
+                                PlayMediaFileSafe(_mediaController.CurrentFilePath);
+                            }
+                        }
+                        break;
+
+                    case "delete_media_file":
+                        int delIdx;
+                        if (int.TryParse(val, out delIdx) && _mediaController != null)
+                        {
+                            var list = _mediaController.GetPlaylistSnapshot();
+                            if (delIdx >= 0 && delIdx < list.Count)
+                            {
+                                string delPath = list[delIdx];
+                                try
+                                {
+                                    if (File.Exists(delPath))
+                                    {
+                                        File.Delete(delPath);
+                                        _mediaController.RefreshPlaylist();
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    Logger.Warn("WEB-REMOTE", "Could not delete media file: " + ex.Message);
+                                }
+                            }
+                        }
+                        break;
+
+                    case "refresh_media":
+                        if (_mediaController != null) _mediaController.RefreshPlaylist();
+                        if (_adsController != null) _adsController.RefreshPlaylist();
+                        break;
+
+                    case "toggle_fullscreen":
+                        if (_chkFullscreen != null)
+                        {
+                            _chkFullscreen.Checked = !_chkFullscreen.Checked;
+                        }
+                        break;
+
+                    case "set_display":
+                        int d;
+                        if (int.TryParse(val, out d) && _cmbDisplays != null && d >= 0 && d < _cmbDisplays.Items.Count)
+                        {
+                            _cmbDisplays.SelectedIndex = d;
+                        }
+                        break;
+
+                    case "set_resolution":
+                        int res;
+                        if (int.TryParse(val, out res) && _cmbOutputResolution != null && res >= 0 && res < _cmbOutputResolution.Items.Count)
+                        {
+                            _cmbOutputResolution.SelectedIndex = res;
+                        }
+                        break;
+
+                    case "close_app":
+                        Logger.Info("WEB-REMOTE", "Close application requested via remote");
+                        ThreadPool.QueueUserWorkItem(_ =>
+                        {
+                            Thread.Sleep(300); // Flush HTTP response to browser
+                            WatchdogGuardian.SignalCleanExit();
+                            try
+                            {
+                                if (_webRemoteServer != null)
+                                {
+                                    try { _webRemoteServer.Dispose(); } catch { }
+                                }
+                            }
+                            catch { }
+                            try
+                            {
+                                Process.GetCurrentProcess().Kill();
+                            }
+                            catch
+                            {
+                                Environment.Exit(0);
+                            }
+                        });
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("WEB-REMOTE", "Error executing action " + cmd + ": " + ex.Message);
+            }
         }
 
         private static string FindDefaultMp4File()
@@ -3755,15 +5880,190 @@ namespace GlobalBroadcastAutomation.Phase0
             return string.Empty;
         }
 
-        private static GroupBox CreateGroupBox(string title, int x, int y, int w, int h)
+                private void SetupCollapsibleSection(GroupBox box, string title, int expandedHeight, Color headerBg, Color accentColor)
         {
-            return new GroupBox
+            var info = new CollapsibleSectionInfo
             {
-                Text = title,
+                Box = box,
+                Title = title,
+                ExpandedHeight = expandedHeight,
+                IsExpanded = true,
+                TargetHeight = expandedHeight
+            };
+
+            foreach (Control ctrl in box.Controls)
+            {
+                info.Children.Add(ctrl);
+            }
+
+            EventHandler clickToggle = (s, e) => ToggleSectionCollapse(info, accentColor);
+            box.Click += (s, e) =>
+            {
+                Point pt = box.PointToClient(Cursor.Position);
+                // Top header click toggles collapse
+                if (pt.Y <= 30 && (pt.X >= box.Width - 40 || pt.X <= 180))
+                {
+                    clickToggle(s, e);
+                }
+            };
+
+            _collapsibleSections.Add(info);
+        }
+
+        private void ToggleSectionCollapse(CollapsibleSectionInfo info, Color accentColor)
+        {
+            info.IsExpanded = !info.IsExpanded;
+            info.Box.Height = info.IsExpanded ? info.ExpandedHeight : 32;
+            foreach (Control child in info.Children)
+            {
+                if (!info.IsExpanded)
+                {
+                    child.Visible = false;
+                }
+                else
+                {
+                    if (child == _btnCopyRemote || child == _btnOpenRemote || child == _btnChangePassword)
+                    {
+                        child.Visible = _isRemoteUrlUnlocked;
+                    }
+                    else if (child == _lblStatusStrip || child == _lblSection4License)
+                    {
+                        child.Visible = false;
+                    }
+                    else
+                    {
+                        child.Visible = true;
+                    }
+                }
+            }
+            RelayoutSections();
+        }
+
+        private void RelayoutSections()
+        {
+            int curY = 10;
+            foreach (var s in _collapsibleSections)
+            {
+                s.Box.Location = new Point(10, curY);
+                curY += s.Box.Height + 8;
+            }
+        }
+
+        private static Image _redResetIcon;
+        private static Image CreateRedResetIcon()
+        {
+            if (_redResetIcon != null) return _redResetIcon;
+            var bmp = new Bitmap(16, 16);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using (var pen = new Pen(Gruvbox.WarningReset, 2.0f))
+                {
+                    g.DrawArc(pen, 2, 2, 11, 11, 45, 270);
+                }
+                using (var brush = new SolidBrush(Gruvbox.WarningReset))
+                {
+                    PointF[] arrow = new PointF[] { new PointF(1, 4), new PointF(7, 2), new PointF(5, 8) };
+                    g.FillPolygon(brush, arrow);
+                }
+            }
+            _redResetIcon = bmp;
+            return _redResetIcon;
+        }
+
+        private static void StyleDarkComboBox(ComboBox cmb)
+        {
+            cmb.DrawMode = DrawMode.OwnerDrawFixed;
+            cmb.BackColor = Color.FromArgb(20, 20, 20);
+            cmb.ForeColor = Gruvbox.IvoryText;
+            cmb.ItemHeight = 20;
+            cmb.FlatStyle = FlatStyle.Flat;
+            cmb.DrawItem += (s, e) =>
+            {
+                if (e.Index < 0) return;
+                Graphics g = e.Graphics;
+                bool isSelected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+                Color bg = isSelected ? Gruvbox.OrangeAccent : Color.FromArgb(24, 24, 24);
+                Color fg = isSelected ? Color.Black : Gruvbox.IvoryText;
+
+                using (var brush = new SolidBrush(bg))
+                {
+                    g.FillRectangle(brush, e.Bounds);
+                }
+
+                string text = cmb.Items[e.Index].ToString();
+                using (var brush = new SolidBrush(fg))
+                {
+                    var sf = new StringFormat { LineAlignment = StringAlignment.Center };
+                    var textRect = new Rectangle(e.Bounds.X + 4, e.Bounds.Y, e.Bounds.Width - 8, e.Bounds.Height);
+                    g.DrawString(text, cmb.Font, brush, textRect, sf);
+                }
+            };
+        }
+
+        private static GroupBox CreateGroupBox(string title, int x, int y, int w, int h, Color borderColor, int sectionNum = 0, string sectionTitle = "")
+        {
+            var box = new GroupBox
+            {
+                Text = "",
                 Location = new Point(x, y),
                 Size = new Size(w, h),
-                ForeColor = Color.FromArgb(130, 195, 255)
+                BackColor = Gruvbox.PanelBg,
+                ForeColor = Gruvbox.IvoryText
             };
+            box.Paint += (s, e) =>
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+
+                using (var bgBrush = new SolidBrush(Gruvbox.PanelBg))
+                {
+                    g.FillRectangle(bgBrush, 0, 0, box.Width, box.Height);
+                }
+
+                using (var pen = new Pen(Gruvbox.Border, 1.0f))
+                {
+                    g.DrawRectangle(pen, 0, 0, box.Width - 1, box.Height - 1);
+                }
+
+                if (sectionNum > 0)
+                {
+                    int badgeD = 20;
+                    int badgeX = 14;
+                    int badgeY = 10;
+                    using (var badgeBrush = new SolidBrush(Gruvbox.OrangeAccent))
+                    {
+                        g.FillEllipse(badgeBrush, badgeX, badgeY, badgeD, badgeD);
+                    }
+
+                    using (var numFont = new Font("Segoe UI", 9.0f, FontStyle.Bold))
+                    using (var numBrush = new SolidBrush(Color.FromArgb(18, 18, 18)))
+                    {
+                        var sf = new StringFormat
+                        {
+                            Alignment = StringAlignment.Center,
+                            LineAlignment = StringAlignment.Center
+                        };
+                        g.DrawString(sectionNum.ToString(), numFont, numBrush, new RectangleF(badgeX, badgeY, badgeD, badgeD), sf);
+                    }
+
+                    if (!string.IsNullOrEmpty(sectionTitle))
+                    {
+                        using (var titleFont = new Font("Segoe UI", 11.0f, FontStyle.Bold))
+                        using (var titleBrush = new SolidBrush(Gruvbox.IvoryText))
+                        {
+                            g.DrawString(sectionTitle, titleFont, titleBrush, new PointF(badgeX + badgeD + 8, badgeY + 1));
+                        }
+                    }
+
+                    using (var chevFont = new Font("Segoe UI", 11.0f, FontStyle.Bold))
+                    using (var chevBrush = new SolidBrush(Gruvbox.OrangeAccent))
+                    {
+                        g.DrawString("⌃", chevFont, chevBrush, new PointF(box.Width - 28, badgeY + 1));
+                    }
+                }
+            };
+            return box;
         }
 
         private static Button CreateButton(string text, int x, int y, int w, int h, EventHandler onClick)
@@ -3774,16 +6074,27 @@ namespace GlobalBroadcastAutomation.Phase0
                 Location = new Point(x, y),
                 Size = new Size(w, h),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(42, 85, 145),
-                ForeColor = Color.White
+                BackColor = Gruvbox.PanelBg,
+                ForeColor = Gruvbox.IvoryText,
+                Font = new Font("Segoe UI", 9.0f, FontStyle.Regular),
+                Cursor = Cursors.Hand
             };
-            btn.FlatAppearance.BorderColor = Color.FromArgb(75, 130, 200);
+            btn.FlatAppearance.BorderColor = Gruvbox.Border;
+            btn.FlatAppearance.MouseOverBackColor = Gruvbox.BgHover;
             btn.Click += onClick;
             return btn;
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            WatchdogGuardian.SignalCleanExit();
+            if (_webRemoteServer != null)
+            {
+                try { _webRemoteServer.Dispose(); } catch { }
+                _webRemoteServer = null;
+                try { GlobalTunnelManager.StopTunnel(); } catch { }
+            }
+
             _telemetryTimer.Stop();
             _playoutTickTimer.Stop();
             Logger.OnLogLine -= AppendLogLineThreadSafe;
@@ -3836,6 +6147,52 @@ namespace GlobalBroadcastAutomation.Phase0
 
             Logger.Info("SYSTEM", "=== Global Broadcast Automation Playout Engine Shutdown Cleanly ===");
             base.OnFormClosing(e);
+        }
+    }
+
+    public static class WindowsAutoStartupHelper
+    {
+        private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string AppKeyName = "GlobalBroadcastAutomation";
+
+        public static bool IsEnabled()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, false))
+                {
+                    if (key == null) return false;
+                    object val = key.GetValue(AppKeyName);
+                    return val != null;
+                }
+            }
+            catch { return false; }
+        }
+
+        public static bool SetEnabled(bool enable)
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, true))
+                {
+                    if (key == null) return false;
+                    if (enable)
+                    {
+                        string exePath = Process.GetCurrentProcess().MainModule.FileName;
+                        key.SetValue(AppKeyName, "\"" + exePath + "\"");
+                    }
+                    else
+                    {
+                        key.DeleteValue(AppKeyName, false);
+                    }
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("STARTUP", "Failed to set auto startup: " + ex.Message);
+                return false;
+            }
         }
     }
 }

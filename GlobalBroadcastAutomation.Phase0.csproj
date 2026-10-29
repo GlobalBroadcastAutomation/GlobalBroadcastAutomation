@@ -8,7 +8,7 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>GlobalBroadcastAutomation.Phase0</RootNamespace>
     <AssemblyName>GlobalBroadcastAutomation.Phase0</AssemblyName>
-    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <TargetFrameworkVersion>v4.0</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
@@ -26,12 +26,17 @@
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Management" />
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AdProofOfPlayLogger.cs" />
     <Compile Include="AdRecoveryManager.cs" />
+    <Compile Include="AppIcons.cs" />
     <Compile Include="BroadcastOutputForm.cs" />
     <Compile Include="FolderPlayoutController.cs" />
+    <Compile Include="GlobalTunnelManager.cs" />
+    <Compile Include="HardwareLicenseManager.cs" />
     <Compile Include="LibVlcVideoEngine.cs" />
     <Compile Include="Logger.cs" />
     <Compile Include="MainForm.cs" />
@@ -39,6 +44,8 @@
     <Compile Include="Program.cs" />
     <Compile Include="SwfEngine.cs" />
     <Compile Include="SwfTestAssetGenerator.cs" />
+    <Compile Include="WatchdogGuardian.cs" />
+    <Compile Include="WebRemoteServer.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

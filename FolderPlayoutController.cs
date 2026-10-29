@@ -47,6 +47,29 @@ namespace GlobalBroadcastAutomation.Phase0
         private int _isScanning;
         private int _scanPending;
 
+        private bool _isShuffleEnabled;
+        private readonly List<int> _shuffleDeck = new List<int>();
+        private int _shufflePointer = -1;
+        private int _lastShufflePlayedIndex = -1;
+        private readonly Random _rand = new Random();
+
+        public bool IsShuffleEnabled
+        {
+            get { return _isShuffleEnabled; }
+            set
+            {
+                lock (_lock)
+                {
+                    if (_isShuffleEnabled != value)
+                    {
+                        _isShuffleEnabled = value;
+                        _shuffleDeck.Clear();
+                        _shufflePointer = -1;
+                    }
+                }
+            }
+        }
+
         public string SourceName { get; private set; }
         public string[] SupportedExtensions { get; private set; }
 
@@ -63,7 +86,7 @@ namespace GlobalBroadcastAutomation.Phase0
                 if (_isEnabled != value)
                 {
                     _isEnabled = value;
-                    if (_isEnabled && _currentIndex < 0 && _playlist.Count > 0)
+                    if (_isEnabled && _currentIndex < 0 && _playlist.Count > 0 && SourceName != "ads")
                     {
                         PlayNext();
                     }
@@ -103,16 +126,29 @@ namespace GlobalBroadcastAutomation.Phase0
             lock (_lock)
             {
                 folderChanged = !string.Equals(_folderPath, trimmed, StringComparison.OrdinalIgnoreCase);
-                needsWatcher = _watcher == null;
+                needsWatcher = _watcher == null && !string.IsNullOrEmpty(trimmed);
                 _folderPath = trimmed;
                 _preferredInitialFile = preferredStartingFile;
                 _preferredInitialIndex = preferredStartingIndex;
 
-                if (folderChanged)
+                if (folderChanged || string.IsNullOrEmpty(trimmed))
                 {
                     _currentIndex = -1;
                     _currentFilePath = null;
+                    _playlist.Clear();
+                    _shuffleDeck.Clear();
                 }
+            }
+
+            if (string.IsNullOrEmpty(trimmed))
+            {
+                TeardownWatcher();
+                UpdateStatus("No folder configured");
+                var onUpdated = PlaylistUpdated;
+                if (onUpdated != null) { try { onUpdated(new List<string>(), -1); } catch { } }
+                var onCleared = ClearRequested;
+                if (onCleared != null) { try { onCleared(); } catch { } }
+                return;
             }
 
             if (folderChanged || needsWatcher)
@@ -122,8 +158,15 @@ namespace GlobalBroadcastAutomation.Phase0
             }
             else
             {
-                // If folder is unchanged, perform non-disruptive refresh without restarting active playback
                 RefreshPlaylist(false);
+            }
+        }
+
+        public void TeardownWatcher()
+        {
+            lock (_lock)
+            {
+                TeardownWatcherLocked();
             }
         }
 
@@ -135,6 +178,63 @@ namespace GlobalBroadcastAutomation.Phase0
         public void RefreshFolder(bool autoPlayIfIdle = false)
         {
             ScanFolder(autoPlayIfIdle);
+        }
+
+        private void RebuildShuffleDeckLocked()
+        {
+            _shuffleDeck.Clear();
+            int total = _playlist.Count;
+            if (total == 0) return;
+
+            for (int i = 0; i < total; i++)
+            {
+                _shuffleDeck.Add(i);
+            }
+
+            // Fisher-Yates non-repeating shuffle
+            for (int i = total - 1; i > 0; i--)
+            {
+                int j = _rand.Next(i + 1);
+                int temp = _shuffleDeck[i];
+                _shuffleDeck[i] = _shuffleDeck[j];
+                _shuffleDeck[j] = temp;
+            }
+
+            // Guarantee non-repeating across rounds: if first item matches last played, swap it
+            if (total > 1 && _shuffleDeck[0] == _lastShufflePlayedIndex)
+            {
+                int swapIdx = total - 1;
+                int temp = _shuffleDeck[0];
+                _shuffleDeck[0] = _shuffleDeck[swapIdx];
+                _shuffleDeck[swapIdx] = temp;
+            }
+
+            _shufflePointer = 0;
+        }
+
+        public string GetNextFilePath()
+        {
+            lock (_lock)
+            {
+                if (_playlist.Count == 0) return null;
+                if (_isShuffleEnabled)
+                {
+                    if (_shuffleDeck.Count != _playlist.Count || _shufflePointer < 0 || _shufflePointer >= _shuffleDeck.Count)
+                    {
+                        RebuildShuffleDeckLocked();
+                    }
+                    if (_shufflePointer < _shuffleDeck.Count)
+                    {
+                        int candidateIdx = _shuffleDeck[_shufflePointer];
+                        if (candidateIdx >= 0 && candidateIdx < _playlist.Count)
+                        {
+                            return _playlist[candidateIdx];
+                        }
+                    }
+                }
+                int nextIdx = (_currentIndex + 1) % _playlist.Count;
+                return _playlist[nextIdx];
+            }
         }
 
         public void PlayNext()
@@ -160,18 +260,49 @@ namespace GlobalBroadcastAutomation.Phase0
 
                 total = _playlist.Count;
                 int attempts = 0;
-                while (attempts < total)
+
+                if (_isShuffleEnabled)
                 {
-                    _currentIndex = (_currentIndex + 1) % total;
-                    string candidate = _playlist[_currentIndex];
-                    if (File.Exists(candidate) && IsFileReady(candidate))
+                    while (attempts < total)
                     {
-                        fileToPlay = candidate;
-                        _currentFilePath = candidate;
-                        nextIdx = _currentIndex;
-                        break;
+                        if (_shuffleDeck.Count != total || _shufflePointer < 0 || _shufflePointer >= _shuffleDeck.Count)
+                        {
+                            RebuildShuffleDeckLocked();
+                        }
+
+                        int candIdx = _shuffleDeck[_shufflePointer++];
+                        if (candIdx >= 0 && candIdx < total)
+                        {
+                            string candidate = _playlist[candIdx];
+                            if (File.Exists(candidate) && IsFileReady(candidate))
+                            {
+                                fileToPlay = candidate;
+                                _currentFilePath = candidate;
+                                _currentIndex = candIdx;
+                                _lastShufflePlayedIndex = candIdx;
+                                nextIdx = _currentIndex;
+                                break;
+                            }
+                        }
+                        attempts++;
                     }
-                    attempts++;
+                }
+                else
+                {
+                    while (attempts < total)
+                    {
+                        _currentIndex = (_currentIndex + 1) % total;
+                        string candidate = _playlist[_currentIndex];
+                        if (File.Exists(candidate) && IsFileReady(candidate))
+                        {
+                            fileToPlay = candidate;
+                            _currentFilePath = candidate;
+                            _lastShufflePlayedIndex = _currentIndex;
+                            nextIdx = _currentIndex;
+                            break;
+                        }
+                        attempts++;
+                    }
                 }
             }
 
@@ -214,18 +345,40 @@ namespace GlobalBroadcastAutomation.Phase0
 
                 total = _playlist.Count;
                 int attempts = 0;
-                while (attempts < total)
+
+                if (_isShuffleEnabled && _shuffleDeck.Count == total && _shufflePointer > 1)
                 {
-                    _currentIndex = (_currentIndex - 1 + total) % total;
-                    string candidate = _playlist[_currentIndex];
-                    if (File.Exists(candidate) && IsFileReady(candidate))
+                    _shufflePointer = Math.Max(0, _shufflePointer - 2);
+                    int candIdx = _shuffleDeck[_shufflePointer++];
+                    if (candIdx >= 0 && candIdx < total)
                     {
-                        fileToPlay = candidate;
-                        _currentFilePath = candidate;
-                        prevIdx = _currentIndex;
-                        break;
+                        string candidate = _playlist[candIdx];
+                        if (File.Exists(candidate) && IsFileReady(candidate))
+                        {
+                            fileToPlay = candidate;
+                            _currentFilePath = candidate;
+                            _currentIndex = candIdx;
+                            _lastShufflePlayedIndex = candIdx;
+                            prevIdx = _currentIndex;
+                        }
                     }
-                    attempts++;
+                }
+
+                if (fileToPlay == null)
+                {
+                    while (attempts < total)
+                    {
+                        _currentIndex = (_currentIndex - 1 + total) % total;
+                        string candidate = _playlist[_currentIndex];
+                        if (File.Exists(candidate) && IsFileReady(candidate))
+                        {
+                            fileToPlay = candidate;
+                            _currentFilePath = candidate;
+                            prevIdx = _currentIndex;
+                            break;
+                        }
+                        attempts++;
+                    }
                 }
             }
 
@@ -382,6 +535,7 @@ namespace GlobalBroadcastAutomation.Phase0
             Logger.Warn("WATCHER-" + SourceName.ToUpperInvariant(), "Error: " + (ex != null ? ex.Message : "buffer overflow"));
             ThreadPool.QueueUserWorkItem(_ =>
             {
+                try { Thread.CurrentThread.Priority = ThreadPriority.Lowest; } catch { }
                 Thread.Sleep(1000);
                 lock (_lock)
                 {
@@ -417,7 +571,19 @@ namespace GlobalBroadcastAutomation.Phase0
 
             if (string.IsNullOrEmpty(path))
             {
+                lock (_lock)
+                {
+                    _playlist.Clear();
+                    _shuffleDeck.Clear();
+                    _currentIndex = -1;
+                    _currentFilePath = null;
+                }
+                TeardownWatcher();
                 UpdateStatus("No folder configured");
+                var onUpdated = PlaylistUpdated;
+                if (onUpdated != null) { try { onUpdated(new List<string>(), -1); } catch { } }
+                var onCleared = ClearRequested;
+                if (onCleared != null) { try { onCleared(); } catch { } }
                 return;
             }
 
@@ -437,6 +603,7 @@ namespace GlobalBroadcastAutomation.Phase0
 
             ThreadPool.QueueUserWorkItem(_ =>
             {
+                try { Thread.CurrentThread.Priority = ThreadPriority.Lowest; } catch { }
                 try
                 {
                     int pendingIncompleteCount = 0;
@@ -521,6 +688,8 @@ namespace GlobalBroadcastAutomation.Phase0
                         // Update cached playlist in memory
                         _playlist.Clear();
                         _playlist.AddRange(foundFiles);
+                        _shuffleDeck.Clear();
+                        _shufflePointer = -1;
                         count = _playlist.Count;
 
                         if (count == 0)
@@ -630,7 +799,7 @@ namespace GlobalBroadcastAutomation.Phase0
                             curIdx = _currentIndex;
                             _currentFilePath = _playlist[curIdx];
                             fileToStart = _currentFilePath;
-                            if (autoPlayIfIdle && _isEnabled)
+                            if (autoPlayIfIdle && _isEnabled && SourceName != "ads")
                             {
                                 shouldStartPlaying = true;
                             }

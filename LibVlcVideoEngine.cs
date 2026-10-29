@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 namespace GlobalBroadcastAutomation.Phase0
 {
@@ -60,6 +61,15 @@ namespace GlobalBroadcastAutomation.Phase0
 
         [DllImport("libvlc.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int libvlc_audio_set_volume(IntPtr player, int volume);
+
+        [DllImport("libvlc.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int libvlc_audio_get_volume(IntPtr player);
+
+        [DllImport("libvlc.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern void libvlc_audio_set_mute(IntPtr player, int status);
+
+        [DllImport("libvlc.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int libvlc_audio_get_mute(IntPtr player);
 
         [DllImport("libvlc.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int libvlc_video_get_size(IntPtr player, uint num, out uint px, out uint py);
@@ -140,6 +150,12 @@ namespace GlobalBroadcastAutomation.Phase0
                     "--no-osd",
                     "--no-snapshot-preview",
                     "--no-sub-autodetect-file",
+                    "--aout=directsound",
+                    "--file-caching=200",
+                    "--network-caching=1000",
+                    "--no-audio-time-stretch",
+                    "--clock-jitter=0",
+                    "--clock-synchro=0",
                     "--quiet"
                 };
 
@@ -258,7 +274,32 @@ namespace GlobalBroadcastAutomation.Phase0
                     return false;
                 }
 
-                libvlc_audio_set_volume(_player, _currentVolume);
+                _volumeNeedsSync = true;
+                try { libvlc_audio_set_mute(_player, 0); } catch { }
+                if (libvlc_audio_set_volume(_player, _currentVolume) == 0)
+                {
+                    _volumeNeedsSync = false;
+                }
+
+                // Rapid startup volume sync: retry every 25ms up to 500ms to catch the audio output as soon as it initializes
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    for (int i = 0; i < 20; i++)
+                    {
+                        if (_player == IntPtr.Zero || !_volumeNeedsSync) break;
+                        try
+                        {
+                            libvlc_audio_set_mute(_player, 0);
+                            if (libvlc_audio_set_volume(_player, _currentVolume) == 0)
+                            {
+                                _volumeNeedsSync = false;
+                                break;
+                            }
+                        }
+                        catch { }
+                        Thread.Sleep(25);
+                    }
+                });
 
                 Logger.Info("VIDEO-ENGINE", "Started continuous playback: " + filePath);
                 return true;
@@ -376,10 +417,12 @@ namespace GlobalBroadcastAutomation.Phase0
             if (_isInitialized && _player != IntPtr.Zero)
             {
                 libvlc_media_player_stop(_player);
+                _currentFilePath = null;
                 Logger.Info("VIDEO-ENGINE", "Stopped playback.");
             }
         }
 
+        private volatile bool _volumeNeedsSync = false;
         private int _currentVolume = 100;
         public int Volume
         {
@@ -396,7 +439,44 @@ namespace GlobalBroadcastAutomation.Phase0
             _currentVolume = Math.Max(0, Math.Min(100, volume));
             if (_isInitialized && _player != IntPtr.Zero)
             {
-                libvlc_audio_set_volume(_player, _currentVolume);
+                try
+                {
+                    if (_currentVolume > 0)
+                    {
+                        libvlc_audio_set_mute(_player, 0);
+                    }
+                    int res = libvlc_audio_set_volume(_player, _currentVolume);
+                    _volumeNeedsSync = (res != 0 && _currentVolume > 0);
+                }
+                catch { }
+            }
+        }
+
+        public void Mute()
+        {
+            if (_isInitialized && _player != IntPtr.Zero)
+            {
+                try
+                {
+                    _volumeNeedsSync = false;
+                    libvlc_audio_set_volume(_player, 0);
+                    libvlc_audio_set_mute(_player, 1);
+                }
+                catch { }
+            }
+        }
+
+        public void Unmute()
+        {
+            if (_isInitialized && _player != IntPtr.Zero)
+            {
+                try
+                {
+                    libvlc_audio_set_mute(_player, 0);
+                    int res = libvlc_audio_set_volume(_player, _currentVolume);
+                    _volumeNeedsSync = (res != 0 && _currentVolume > 0);
+                }
+                catch { }
             }
         }
 
@@ -492,6 +572,18 @@ namespace GlobalBroadcastAutomation.Phase0
                 TryGetVideoDimensions(out w, out h);
 
                 int state = libvlc_media_player_get_state(_player);
+                if (_volumeNeedsSync && _player != IntPtr.Zero && (state == 2 || state == 3 || state == 4))
+                {
+                    try
+                    {
+                        libvlc_audio_set_mute(_player, 0);
+                        if (libvlc_audio_set_volume(_player, _currentVolume) == 0)
+                        {
+                            _volumeNeedsSync = false;
+                        }
+                    }
+                    catch { }
+                }
                 // 6 = Ended, 7 = Error
                 if (state == 6 || state == 7)
                 {

@@ -13,6 +13,7 @@ namespace GlobalBroadcastAutomation.Phase0
         // Media Settings
         public string MediaFolderPath { get; set; }
         public bool MediaEnabled { get; set; }
+        public bool MediaShuffleEnabled { get; set; }
         public string LastPlayedMediaFile { get; set; }
         public int MediaVolumePercent { get; set; }
         public int MediaCurrentIndex { get; set; }
@@ -24,6 +25,12 @@ namespace GlobalBroadcastAutomation.Phase0
         public bool FullscreenHdmi { get; set; }
         public int CanvasResolutionIndex { get; set; }
         public int VideoAspectIndex { get; set; }
+        public bool AutoLaunchOnStartup { get; set; }
+
+        // Web Remote Authentication
+        public string WebRemoteUsername { get; set; }
+        public string WebRemotePassword { get; set; }
+        public bool WebRemoteAuthRequired { get; set; }
 
         // Logo SWF Settings
         public string LogoFolderPath { get; set; }
@@ -48,6 +55,15 @@ namespace GlobalBroadcastAutomation.Phase0
         public int GraphicCustomY { get; set; }
         public float GraphicScalePercent { get; set; }
         public int GraphicPreset { get; set; }
+
+        // Now Playing Overlay Settings
+        public bool NowPlayingEnabled { get; set; }
+        public int NowPlayingIntervalMinutes { get; set; }
+        public int NowPlayingDurationSeconds { get; set; }
+        public int NowPlayingTextPercent { get; set; }
+        public int NowPlayingCustomX { get; set; }
+        public int NowPlayingCustomY { get; set; }
+        public float NowPlayingScalePercent { get; set; }
 
         // Ads Settings
         public string AdsFolderPath { get; set; }
@@ -89,6 +105,7 @@ namespace GlobalBroadcastAutomation.Phase0
 
             MediaFolderPath = string.Empty;
             MediaEnabled = true;
+            MediaShuffleEnabled = false;
             LastPlayedMediaFile = string.Empty;
             MediaVolumePercent = 100;
             MediaCurrentIndex = 0;
@@ -100,6 +117,10 @@ namespace GlobalBroadcastAutomation.Phase0
             FullscreenHdmi = true;
             CanvasResolutionIndex = 0; // 1080p
             VideoAspectIndex = 0; // Source / Auto
+            AutoLaunchOnStartup = false;
+            WebRemoteUsername = string.Empty;
+            WebRemotePassword = Guid.NewGuid().ToString("N");
+            WebRemoteAuthRequired = true;
 
             LogoFolderPath = string.Empty;
             LogoEnabled = true;
@@ -121,6 +142,14 @@ namespace GlobalBroadcastAutomation.Phase0
             GraphicCustomY = -1;
             GraphicScalePercent = 100.0f;
             GraphicPreset = 0; // TopLeft
+
+            NowPlayingEnabled = true;
+            NowPlayingIntervalMinutes = 5;
+            NowPlayingDurationSeconds = 6;
+            NowPlayingTextPercent = 100;
+            NowPlayingCustomX = 60;
+            NowPlayingCustomY = 80;
+            NowPlayingScalePercent = 100.0f;
 
             AdsFolderPath = string.Empty;
             AdsEnabled = false;
@@ -261,6 +290,10 @@ namespace GlobalBroadcastAutomation.Phase0
                         if (bool.TryParse(val, out boolVal)) config.MediaEnabled = boolVal;
                         parsedFields++;
                         break;
+                    case "MediaShuffleEnabled":
+                        if (bool.TryParse(val, out boolVal)) config.MediaShuffleEnabled = boolVal;
+                        parsedFields++;
+                        break;
                     case "LastPlayedMediaFile": config.LastPlayedMediaFile = val; parsedFields++; break;
                     case "MediaVolumePercent":
                         if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out intVal)) config.MediaVolumePercent = intVal;
@@ -298,6 +331,16 @@ namespace GlobalBroadcastAutomation.Phase0
                         break;
                     case "CanvasResolutionIndex":
                         if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out intVal)) config.CanvasResolutionIndex = intVal;
+                        parsedFields++;
+                        break;
+                    case "AutoLaunchOnStartup":
+                        if (bool.TryParse(val, out boolVal)) config.AutoLaunchOnStartup = boolVal;
+                        parsedFields++;
+                        break;
+                    case "WebRemoteUsername": config.WebRemoteUsername = val; parsedFields++; break;
+                    case "WebRemotePassword": config.WebRemotePassword = val; parsedFields++; break;
+                    case "WebRemoteAuthRequired":
+                        if (bool.TryParse(val, out boolVal)) config.WebRemoteAuthRequired = boolVal;
                         parsedFields++;
                         break;
                     case "VideoAspectIndex":
@@ -362,6 +405,36 @@ namespace GlobalBroadcastAutomation.Phase0
                         break;
                     case "GraphicPreset":
                         if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out intVal)) config.GraphicPreset = intVal;
+                        parsedFields++;
+                        break;
+
+                    // Now Playing Overlay
+                    case "NowPlayingEnabled":
+                        if (bool.TryParse(val, out boolVal)) config.NowPlayingEnabled = boolVal;
+                        parsedFields++;
+                        break;
+                    case "NowPlayingIntervalMinutes":
+                        if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out intVal)) config.NowPlayingIntervalMinutes = intVal;
+                        parsedFields++;
+                        break;
+                    case "NowPlayingDurationSeconds":
+                        if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out intVal)) config.NowPlayingDurationSeconds = intVal;
+                        parsedFields++;
+                        break;
+                    case "NowPlayingTextPercent":
+                        if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out intVal)) config.NowPlayingTextPercent = intVal;
+                        parsedFields++;
+                        break;
+                    case "NowPlayingCustomX":
+                        if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out intVal)) config.NowPlayingCustomX = intVal;
+                        parsedFields++;
+                        break;
+                    case "NowPlayingCustomY":
+                        if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out intVal)) config.NowPlayingCustomY = intVal;
+                        parsedFields++;
+                        break;
+                    case "NowPlayingScalePercent":
+                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out floatVal)) config.NowPlayingScalePercent = floatVal;
                         parsedFields++;
                         break;
 
@@ -496,6 +569,7 @@ namespace GlobalBroadcastAutomation.Phase0
                     // Media
                     sb.AppendLine(string.Format("  \"MediaFolderPath\": \"{0}\",", EscapeJson(MediaFolderPath)));
                     sb.AppendLine(string.Format("  \"MediaEnabled\": {0},", MediaEnabled.ToString().ToLowerInvariant()));
+                    sb.AppendLine(string.Format("  \"MediaShuffleEnabled\": {0},", MediaShuffleEnabled.ToString().ToLowerInvariant()));
                     sb.AppendLine(string.Format("  \"LastPlayedMediaFile\": \"{0}\",", EscapeJson(LastPlayedMediaFile)));
                     sb.AppendLine(string.Format("  \"MediaVolumePercent\": {0},", MediaVolumePercent));
                     sb.AppendLine(string.Format("  \"MediaCurrentIndex\": {0},", MediaCurrentIndex));
@@ -507,6 +581,10 @@ namespace GlobalBroadcastAutomation.Phase0
                     sb.AppendLine(string.Format("  \"FullscreenHdmi\": {0},", FullscreenHdmi.ToString().ToLowerInvariant()));
                     sb.AppendLine(string.Format("  \"CanvasResolutionIndex\": {0},", CanvasResolutionIndex));
                     sb.AppendLine(string.Format("  \"VideoAspectIndex\": {0},", VideoAspectIndex));
+                    sb.AppendLine(string.Format("  \"AutoLaunchOnStartup\": {0},", AutoLaunchOnStartup.ToString().ToLowerInvariant()));
+                    sb.AppendLine(string.Format("  \"WebRemoteUsername\": \"{0}\",", EscapeJson(WebRemoteUsername)));
+                    sb.AppendLine(string.Format("  \"WebRemotePassword\": \"{0}\",", EscapeJson(WebRemotePassword)));
+                    sb.AppendLine(string.Format("  \"WebRemoteAuthRequired\": {0},", WebRemoteAuthRequired.ToString().ToLowerInvariant()));
 
                     // Logo
                     sb.AppendLine(string.Format("  \"LogoFolderPath\": \"{0}\",", EscapeJson(LogoFolderPath)));
@@ -531,6 +609,15 @@ namespace GlobalBroadcastAutomation.Phase0
                     sb.AppendLine(string.Format("  \"GraphicCustomY\": {0},", GraphicCustomY));
                     sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "  \"GraphicScalePercent\": {0:F1},", GraphicScalePercent));
                     sb.AppendLine(string.Format("  \"GraphicPreset\": {0},", GraphicPreset));
+
+                    // Now Playing Overlay
+                    sb.AppendLine(string.Format("  \"NowPlayingEnabled\": {0},", NowPlayingEnabled.ToString().ToLowerInvariant()));
+                    sb.AppendLine(string.Format("  \"NowPlayingIntervalMinutes\": {0},", NowPlayingIntervalMinutes));
+                    sb.AppendLine(string.Format("  \"NowPlayingDurationSeconds\": {0},", NowPlayingDurationSeconds));
+                    sb.AppendLine(string.Format("  \"NowPlayingTextPercent\": {0},", NowPlayingTextPercent > 0 ? NowPlayingTextPercent : 100));
+                    sb.AppendLine(string.Format("  \"NowPlayingCustomX\": {0},", NowPlayingCustomX));
+                    sb.AppendLine(string.Format("  \"NowPlayingCustomY\": {0},", NowPlayingCustomY));
+                    sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "  \"NowPlayingScalePercent\": {0:F1},", NowPlayingScalePercent));
 
                     // Ads
                     sb.AppendLine(string.Format("  \"AdsFolderPath\": \"{0}\",", EscapeJson(AdsFolderPath)));

@@ -8,6 +8,16 @@ namespace GlobalBroadcastAutomation.Phase0
         [STAThread]
         private static void Main(string[] args)
         {
+            if (args != null && args.Length >= 2 && string.Equals(args[0], "--watchdog-worker", StringComparison.OrdinalIgnoreCase))
+            {
+                int ppid;
+                if (int.TryParse(args[1], out ppid) && ppid > 0)
+                {
+                    WatchdogGuardian.RunGuardianLoop(ppid);
+                    return;
+                }
+            }
+
             Logger.Initialize();
 
             Application.ThreadException += (s, e) =>
@@ -34,6 +44,17 @@ namespace GlobalBroadcastAutomation.Phase0
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+
+            // Hardware License Check (Offline Anti-Piracy Protection)
+            if (!autoTest && !HardwareLicenseManager.IsLicensed())
+            {
+                if (!HardwareLicenseManager.PromptActivationDialog())
+                {
+                    // User cancelled activation or closed window
+                    return;
+                }
+            }
+
             Application.Run(new MainForm(autoTest));
         }
     }

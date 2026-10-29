@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -50,6 +51,7 @@ namespace GlobalBroadcastAutomation.Phase0
         private readonly SwfOverlaySlot _logoSlot;
         private readonly SwfOverlaySlot _tickerSlot;
         private readonly SwfOverlaySlot _graphicSlot;
+        private readonly SwfOverlaySlot _nowPlayingSlot;
         private bool _isFullscreen;
         private Screen _targetScreen;
         private LibVlcVideoEngine _attachedVideoEngine;
@@ -114,6 +116,7 @@ namespace GlobalBroadcastAutomation.Phase0
         public IntPtr AdVideoRenderHandle { get { return _adVideoViewportPanel.Handle; } }
         public Panel VideoViewportPanel { get { return _videoViewportPanel; } }
         public Panel AdVideoViewportPanel { get { return _adVideoViewportPanel; } }
+        public SwfOverlaySlot NowPlayingSlot { get { return _nowPlayingSlot; } }
         public SwfOverlayForm OverlayForm { get { return _overlayForm; } }
         public bool IsFullscreen { get { return _isFullscreen; } }
         public int PhysicalSurfaceWidth { get { return _canvasPanel.ClientSize.Width; } }
@@ -156,14 +159,40 @@ namespace GlobalBroadcastAutomation.Phase0
             }
         }
 
+        public void ConfigureNowPlaying(bool enabled, int intervalMin, int durationSec, int textPercent = 100)
+        {
+            if (_overlayForm != null)
+            {
+                _overlayForm.ConfigureNowPlaying(enabled, intervalMin, durationSec, textPercent);
+            }
+        }
+
+        public void TriggerNowPlayingDisplay(int durationSeconds = 0)
+        {
+            if (_overlayForm != null)
+            {
+                _overlayForm.TriggerNowPlayingDisplay(durationSeconds);
+            }
+        }
+
+        public void TriggerUpNextDisplay(string nextTrackTitle, int durationSeconds = 0)
+        {
+            if (_overlayForm != null)
+            {
+                _overlayForm.TriggerUpNextDisplay(nextTrackTitle, durationSeconds);
+            }
+        }
+
         public BroadcastOutputForm(
             SwfOverlaySlot logoSlot,
             SwfOverlaySlot tickerSlot,
-            SwfOverlaySlot graphicSlot)
+            SwfOverlaySlot graphicSlot,
+            SwfOverlaySlot nowPlayingSlot = null)
         {
             _logoSlot = logoSlot;
             _tickerSlot = tickerSlot;
             _graphicSlot = graphicSlot;
+            _nowPlayingSlot = nowPlayingSlot;
             ReservedTickerHeightAt1080p = 120;
 
             Text = "Broadcast HDMI Output Feed (Clean Broadcast Output Mode)";
@@ -211,7 +240,7 @@ namespace GlobalBroadcastAutomation.Phase0
             Controls.Add(_canvasPanel);
             ClientSize = new Size(960, 540);
 
-            _overlayForm = new SwfOverlayForm(this, logoSlot, tickerSlot, graphicSlot);
+            _overlayForm = new SwfOverlayForm(this, logoSlot, tickerSlot, graphicSlot, nowPlayingSlot);
 
             LocationChanged += (s, e) => SyncOverlayBounds();
             SizeChanged += (s, e) =>
@@ -557,6 +586,64 @@ namespace GlobalBroadcastAutomation.Phase0
             }
             base.OnFormClosing(e);
         }
+
+        public byte[] CaptureOutputSnapshotJpeg(int targetWidth = 640)
+        {
+            try
+            {
+                if (IsDisposed || Width <= 0 || Height <= 0) return null;
+
+                int w = Width;
+                int h = Height;
+                int scaledH = (int)((double)targetWidth / w * h);
+                if (scaledH <= 0) scaledH = 360;
+
+                using (var fullBmp = new Bitmap(w, h))
+                {
+                    using (var g = Graphics.FromImage(fullBmp))
+                    {
+                        g.CopyFromScreen(Location, Point.Empty, Size, CopyPixelOperation.SourceCopy);
+                    }
+
+                    using (var thumb = new Bitmap(targetWidth, scaledH))
+                    using (var gThumb = Graphics.FromImage(thumb))
+                    {
+                        gThumb.InterpolationMode = InterpolationMode.Bilinear;
+                        gThumb.DrawImage(fullBmp, 0, 0, targetWidth, scaledH);
+
+                        using (var ms = new MemoryStream())
+                        {
+                            var jgpEncoder = GetJpegEncoder();
+                            if (jgpEncoder != null)
+                            {
+                                var encParams = new EncoderParameters(1);
+                                encParams.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 75L);
+                                thumb.Save(ms, jgpEncoder, encParams);
+                            }
+                            else
+                            {
+                                thumb.Save(ms, ImageFormat.Jpeg);
+                            }
+                            return ms.ToArray();
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static ImageCodecInfo GetJpegEncoder()
+        {
+            var codecs = ImageCodecInfo.GetImageDecoders();
+            foreach (var codec in codecs)
+            {
+                if (codec.FormatID == ImageFormat.Jpeg.Guid) return codec;
+            }
+            return null;
+        }
     }
 
     /// <summary>
@@ -687,10 +774,53 @@ namespace GlobalBroadcastAutomation.Phase0
         private readonly SwfOverlaySlot _logoSlot;
         private readonly SwfOverlaySlot _tickerSlot;
         private readonly SwfOverlaySlot _graphicSlot;
+        private readonly SwfOverlaySlot _nowPlayingSlot;
         private readonly Timer _renderTimer;
         private readonly List<AlignmentGuide> _activeGuides = new List<AlignmentGuide>();
         private readonly Font _editorBadgeFont = new Font("Segoe UI", 14.0f, FontStyle.Bold, GraphicsUnit.Pixel);
         private readonly Font _editorRegionFont = new Font("Segoe UI", 13.0f, FontStyle.Bold, GraphicsUnit.Pixel);
+
+        public bool NowPlayingEnabled { get; set; }
+        public int NowPlayingIntervalMinutes { get; set; }
+        public int NowPlayingDurationSeconds { get; set; }
+        private DateTime _nowPlayingVisibleUntilUtc = DateTime.MinValue;
+        private DateTime _lastNowPlayingTriggerUtc = DateTime.UtcNow;
+
+        private int _nowPlayingTextPercent = 100;
+        public int NowPlayingTextPercent
+        {
+            get { return _nowPlayingTextPercent; }
+            set { _nowPlayingTextPercent = value; }
+        }
+
+        public void ConfigureNowPlaying(bool enabled, int intervalMin, int durationSec, int textPercent = 100)
+        {
+            NowPlayingEnabled = enabled;
+            NowPlayingIntervalMinutes = Math.Max(1, intervalMin);
+            NowPlayingDurationSeconds = Math.Max(1, Math.Min(10, durationSec));
+            NowPlayingTextPercent = Math.Max(10, Math.Min(100, textPercent));
+        }
+
+        private string _customBadgeTag = null;
+        private string _customBadgeText = null;
+
+        public void TriggerNowPlayingDisplay(int durationSeconds = 0)
+        {
+            _customBadgeTag = null;
+            _customBadgeText = null;
+            int dur = durationSeconds > 0 ? durationSeconds : Math.Max(1, Math.Min(10, NowPlayingDurationSeconds));
+            _nowPlayingVisibleUntilUtc = DateTime.UtcNow.AddSeconds(dur);
+            _lastNowPlayingTriggerUtc = DateTime.UtcNow;
+        }
+
+        public void TriggerUpNextDisplay(string nextTrackTitle, int durationSeconds = 0)
+        {
+            _customBadgeTag = "► UP NEXT";
+            _customBadgeText = nextTrackTitle;
+            int dur = durationSeconds > 0 ? durationSeconds : Math.Max(1, Math.Min(10, NowPlayingDurationSeconds));
+            _nowPlayingVisibleUntilUtc = DateTime.UtcNow.AddSeconds(dur);
+            _lastNowPlayingTriggerUtc = DateTime.UtcNow;
+        }
 
         private Bitmap _managedCanvas;
         private Graphics _managedGraphics;
@@ -739,20 +869,25 @@ namespace GlobalBroadcastAutomation.Phase0
             BroadcastOutputForm hostForm,
             SwfOverlaySlot logoSlot,
             SwfOverlaySlot tickerSlot,
-            SwfOverlaySlot graphicSlot)
+            SwfOverlaySlot graphicSlot,
+            SwfOverlaySlot nowPlayingSlot = null)
         {
             MeasuredFps = 25.0f;
             _hostForm = hostForm;
             _logoSlot = logoSlot;
             _tickerSlot = tickerSlot;
             _graphicSlot = graphicSlot;
+            _nowPlayingSlot = nowPlayingSlot;
             _selectedSlot = logoSlot;
+            NowPlayingEnabled = true;
+            NowPlayingIntervalMinutes = 5;
+            NowPlayingDurationSeconds = 6;
 
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
 
-            _renderTimer = new Timer { Interval = 10 }; // High-precision poll for exact 40ms (25.0 FPS) pacing
+            _renderTimer = new Timer { Interval = 20 }; // Exact 40ms pacing with half the timer interrupt frequency
             _renderTimer.Tick += (s, e) =>
             {
                 double nowMs = _framePacer.Elapsed.TotalMilliseconds;
@@ -812,6 +947,7 @@ namespace GlobalBroadcastAutomation.Phase0
                 if (_logoSlot != null && _logoSlot.Enabled && _logoSlot.IsLoaded) _selectedSlot = _logoSlot;
                 else if (_tickerSlot != null && _tickerSlot.Enabled && _tickerSlot.IsLoaded) _selectedSlot = _tickerSlot;
                 else if (_graphicSlot != null && _graphicSlot.Enabled && _graphicSlot.IsLoaded) _selectedSlot = _graphicSlot;
+                else if (_nowPlayingSlot != null && _nowPlayingSlot.Enabled && _nowPlayingSlot.IsLoaded) _selectedSlot = _nowPlayingSlot;
             }
 
             if (_hostForm != null)
@@ -828,6 +964,8 @@ namespace GlobalBroadcastAutomation.Phase0
                 SelectedSlot = _tickerSlot;
             else if (string.Equals(slotName, "Graphic", StringComparison.OrdinalIgnoreCase))
                 SelectedSlot = _graphicSlot;
+            else if (string.Equals(slotName, "NowPlaying", StringComparison.OrdinalIgnoreCase))
+                SelectedSlot = _nowPlayingSlot;
         }
 
         public PointF ClientToCanvas(Point clientPt)
@@ -905,8 +1043,8 @@ namespace GlobalBroadcastAutomation.Phase0
 
         private System.Collections.Generic.List<SwfOverlaySlot> GetOverlappingSlotsAtCanvasPoint(PointF canvasPt)
         {
-            var hits = new System.Collections.Generic.List<SwfOverlaySlot>(3);
-            SwfOverlaySlot[] zOrderTopToBottom = new[] { _logoSlot, _tickerSlot, _graphicSlot };
+            var hits = new System.Collections.Generic.List<SwfOverlaySlot>(4);
+            SwfOverlaySlot[] zOrderTopToBottom = new[] { _nowPlayingSlot, _logoSlot, _tickerSlot, _graphicSlot };
             foreach (var slot in zOrderTopToBottom)
             {
                 if (slot == null || !slot.Enabled || !slot.IsLoaded) continue;
@@ -1063,7 +1201,7 @@ namespace GlobalBroadcastAutomation.Phase0
                     // Collect horizontal snap targets (Y coordinates)
                     var yTargets = new List<float> { 0.0f, canvasH / 2.0f, canvasH, 24.0f };
 
-                    SwfOverlaySlot[] otherSlots = new[] { _logoSlot, _tickerSlot, _graphicSlot };
+                    SwfOverlaySlot[] otherSlots = new[] { _logoSlot, _tickerSlot, _graphicSlot, _nowPlayingSlot };
                     foreach (var other in otherSlots)
                     {
                         if (other == null || other == _selectedSlot || !other.Enabled || !other.IsLoaded) continue;
@@ -1149,8 +1287,8 @@ namespace GlobalBroadcastAutomation.Phase0
                     return;
                 }
 
-                float stageW = _selectedSlot.Document != null ? Math.Max(1.0f, _selectedSlot.Document.StageBounds.Width) : 200.0f;
-                float stageH = _selectedSlot.Document != null ? Math.Max(1.0f, _selectedSlot.Document.StageBounds.Height) : 100.0f;
+                float stageW = _selectedSlot.Document != null ? Math.Max(1.0f, _selectedSlot.Document.StageBounds.Width) : (_selectedSlot.CustomBaseWidth > 0 ? _selectedSlot.CustomBaseWidth : 200.0f);
+                float stageH = _selectedSlot.Document != null ? Math.Max(1.0f, _selectedSlot.Document.StageBounds.Height) : (_selectedSlot.CustomBaseHeight > 0 ? _selectedSlot.CustomBaseHeight : 100.0f);
 
                 float anchorX;
                 float anchorY;
@@ -1299,11 +1437,39 @@ namespace GlobalBroadcastAutomation.Phase0
             }
         }
 
+        private bool _wasCompositorIdleLastFrame = false;
+
         private void RenderCompositeFrame()
         {
             if (!Visible || _hostForm == null || !_hostForm.Visible || _surfaceWidth <= 0 || _surfaceHeight <= 0)
             {
                 return;
+            }
+
+            // Idle throttle: if in Clean Broadcast Mode, no SWF loaded/enabled, and badge is not showing, skip blitting
+            if (!_layoutEditMode)
+            {
+                bool hasActiveSwf = (_logoSlot != null && _logoSlot.Enabled && _logoSlot.IsLoaded)
+                    || (_tickerSlot != null && _tickerSlot.Enabled && _tickerSlot.IsLoaded)
+                    || (_graphicSlot != null && _graphicSlot.Enabled && _graphicSlot.IsLoaded);
+                bool hasActiveBadge = _nowPlayingSlot != null && _nowPlayingSlot.Enabled && DateTime.UtcNow < _nowPlayingVisibleUntilUtc.AddSeconds(1.0);
+
+                if (!hasActiveSwf && !hasActiveBadge)
+                {
+                    if (_wasCompositorIdleLastFrame)
+                    {
+                        return;
+                    }
+                    _wasCompositorIdleLastFrame = true;
+                }
+                else
+                {
+                    _wasCompositorIdleLastFrame = false;
+                }
+            }
+            else
+            {
+                _wasCompositorIdleLastFrame = false;
             }
 
             if (_managedCanvas == null || _dibBitmap == IntPtr.Zero || _dibBits == IntPtr.Zero)
@@ -1346,6 +1512,9 @@ namespace GlobalBroadcastAutomation.Phase0
                     _tickerSlot.AdvanceAndRender(_managedGraphics, canvasW, canvasH, tickerClip);
                 }
                 _logoSlot.AdvanceAndRender(_managedGraphics, canvasW, canvasH, null);
+
+                // 3b. Render Now Playing overlay badge
+                RenderNowPlayingOverlay(_managedGraphics, canvasW, canvasH);
 
                 // 4. In Layout Edit Mode ONLY, draw selection outline and 4 corner resize handles for Logo/Graphic
                 if (_layoutEditMode)
@@ -1428,7 +1597,7 @@ namespace GlobalBroadcastAutomation.Phase0
             }
 
             // Draw subtle dotted outlines for unselected overlays
-            SwfOverlaySlot[] slots = new[] { _graphicSlot, _tickerSlot, _logoSlot };
+            SwfOverlaySlot[] slots = new[] { _graphicSlot, _tickerSlot, _logoSlot, _nowPlayingSlot };
             using (var unselectedPen = new Pen(Color.FromArgb(140, 160, 200, 240), 1.5f))
             {
                 unselectedPen.DashStyle = DashStyle.Dot;
@@ -1527,6 +1696,184 @@ namespace GlobalBroadcastAutomation.Phase0
             }
         }
 
+        private void RenderNowPlayingOverlay(Graphics g, int canvasW, int canvasH)
+        {
+            if (_nowPlayingSlot == null) return;
+
+            bool isVisible = false;
+            float alpha = 1.0f;
+            DateTime now = DateTime.UtcNow;
+
+            if (_layoutEditMode)
+            {
+                // In Layout Edit Mode, always visible so user can position and align it
+                isVisible = true;
+                alpha = 1.0f;
+            }
+            else if (NowPlayingEnabled && _nowPlayingSlot.Enabled &&
+                     _hostForm != null && !_hostForm.IsAdBreakActive &&
+                     _hostForm.AttachedVideoEngine != null && _hostForm.AttachedVideoEngine.IsPlaying)
+            {
+                if (now < _nowPlayingVisibleUntilUtc)
+                {
+                    isVisible = true;
+                    double remainingSec = (_nowPlayingVisibleUntilUtc - now).TotalSeconds;
+                    int totalDur = Math.Max(1, Math.Min(10, NowPlayingDurationSeconds));
+                    double elapsedSec = totalDur - remainingSec;
+
+                    if (elapsedSec < 0.4)
+                    {
+                        alpha = (float)Math.Max(0.0, Math.Min(1.0, elapsedSec / 0.4));
+                    }
+                    else if (remainingSec < 0.5)
+                    {
+                        alpha = (float)Math.Max(0.0, Math.Min(1.0, remainingSec / 0.5));
+                    }
+                    else
+                    {
+                        alpha = 1.0f;
+                    }
+                }
+                else
+                {
+                    double minutesSince = (now - _lastNowPlayingTriggerUtc).TotalMinutes;
+                    if (minutesSince >= Math.Max(1, NowPlayingIntervalMinutes))
+                    {
+                        TriggerNowPlayingDisplay();
+                        isVisible = true;
+                        alpha = 0.1f;
+                    }
+                }
+            }
+
+            if (!isVisible) return;
+
+            string curVideo = _hostForm != null && _hostForm.AttachedVideoEngine != null
+                ? _hostForm.AttachedVideoEngine.CurrentFilePath
+                : null;
+
+            DrawNowPlayingBadge(g, canvasW, canvasH, _nowPlayingSlot, curVideo, alpha);
+        }
+
+        private void DrawNowPlayingBadge(Graphics g, int canvasW, int canvasH, SwfOverlaySlot slot, string curVideo, float alpha)
+        {
+            slot.UpdateActualRenderRect(canvasW, canvasH);
+            RectangleF r = slot.ActualRenderRect;
+            if (r.Width < 20 || r.Height < 15) return;
+
+            int bgAlpha = Math.Max(0, Math.Min(255, (int)Math.Round(185 * alpha)));
+            int borderAlpha = Math.Max(0, Math.Min(255, (int)Math.Round(215 * alpha)));
+            int textAlpha = Math.Max(0, Math.Min(255, (int)Math.Round(255 * alpha)));
+            int shadowAlpha = Math.Max(0, Math.Min(255, (int)Math.Round(210 * alpha)));
+
+            if (bgAlpha <= 0) return;
+
+            bool isUpNext = !string.IsNullOrEmpty(_customBadgeTag) && _customBadgeTag.Contains("UP NEXT");
+            string headerText = !string.IsNullOrEmpty(_customBadgeTag) ? _customBadgeTag : "► NOW PLAYING";
+            string rawName = !string.IsNullOrEmpty(_customBadgeText)
+                ? _customBadgeText
+                : (!string.IsNullOrEmpty(curVideo) ? Path.GetFileNameWithoutExtension(curVideo) : "Sample Media Track");
+
+            // User-configured percentage of file name to show (10% to 100%)
+            string title = rawName;
+            int textPct = Math.Max(10, Math.Min(100, NowPlayingTextPercent));
+            if (textPct < 100 && rawName.Length > 0)
+            {
+                int charCount = Math.Max(1, (int)Math.Round(rawName.Length * (textPct / 100.0f)));
+                if (charCount < rawName.Length)
+                {
+                    title = rawName.Substring(0, charCount).TrimEnd() + "...";
+                }
+            }
+
+            var state = g.Save();
+            try
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+                float cornerRadius = Math.Min(12.0f, r.Height * 0.18f);
+                Color borderColor = isUpNext
+                    ? Color.FromArgb(borderAlpha, 255, 195, 30)
+                    : Color.FromArgb(borderAlpha, 0, 210, 255);
+
+                using (var path = GetRoundedRectanglePath(r, cornerRadius))
+                using (var bgBrush = new SolidBrush(Color.FromArgb(bgAlpha, 14, 20, 32)))
+                using (var borderPen = new Pen(borderColor, Math.Max(1.2f, 1.5f * (r.Height / 70.0f))))
+                {
+                    g.FillPath(bgBrush, path);
+                    g.DrawPath(borderPen, path);
+                }
+
+                // Left vertical neon accent bar
+                float accentW = Math.Max(4.0f, 6.0f * (r.Width / 420.0f));
+                var accentRect = new RectangleF(r.X + 3.0f, r.Y + 4.0f, accentW, r.Height - 8.0f);
+                Color accentTop = isUpNext ? Color.FromArgb(textAlpha, 255, 210, 30) : Color.FromArgb(textAlpha, 0, 225, 255);
+                Color accentBottom = isUpNext ? Color.FromArgb(textAlpha, 255, 110, 20) : Color.FromArgb(textAlpha, 130, 80, 255);
+                using (var accentBrush = new LinearGradientBrush(accentRect, accentTop, accentBottom, LinearGradientMode.Vertical))
+                {
+                    g.FillRectangle(accentBrush, accentRect);
+                }
+
+                // Text fonts scaled to badge height
+                float headerFontSize = Math.Max(7.5f, 9.5f * (r.Height / 70.0f));
+                float titleFontSize = Math.Max(10.0f, 13.5f * (r.Height / 70.0f));
+                Color headerColor = isUpNext ? Color.FromArgb(textAlpha, 255, 215, 50) : Color.FromArgb(textAlpha, 0, 235, 255);
+
+                using (var headerFont = new Font("Segoe UI", headerFontSize, FontStyle.Bold))
+                using (var titleFont = new Font("Segoe UI", titleFontSize, FontStyle.Bold))
+                using (var headerBrush = new SolidBrush(headerColor))
+                using (var titleBrush = new SolidBrush(Color.FromArgb(textAlpha, 255, 255, 255)))
+                using (var shadowBrush = new SolidBrush(Color.FromArgb(shadowAlpha, 0, 0, 0)))
+                {
+                    float textLeft = r.X + accentW + 10.0f;
+                    float textW = Math.Max(10.0f, r.Right - textLeft - 8.0f);
+
+                    // Header
+                    float headerY = r.Y + Math.Max(4.0f, 8.0f * (r.Height / 70.0f));
+                    g.DrawString(headerText, headerFont, shadowBrush, textLeft + 1.0f, headerY + 1.0f);
+                    g.DrawString(headerText, headerFont, headerBrush, textLeft, headerY);
+                    // Title
+                    float titleY = r.Y + Math.Max(18.0f, 28.0f * (r.Height / 70.0f));
+                    float titleH = Math.Max(14.0f, r.Height - (titleY - r.Y) - 4.0f);
+                    var titleRect = new RectangleF(textLeft, titleY, textW, titleH);
+
+                    using (var sf = new StringFormat
+                    {
+                        Trimming = StringTrimming.EllipsisCharacter,
+                        FormatFlags = StringFormatFlags.NoWrap,
+                        LineAlignment = StringAlignment.Center,
+                        Alignment = StringAlignment.Near
+                    })
+                    {
+                        var shadowRect = titleRect;
+                        shadowRect.Offset(1.2f, 1.2f);
+                        g.DrawString(title, titleFont, shadowBrush, shadowRect, sf);
+                        g.DrawString(title, titleFont, titleBrush, titleRect, sf);
+                    }
+                }
+            }
+            finally
+            {
+                g.Restore(state);
+            }
+        }
+
+        private static GraphicsPath GetRoundedRectanglePath(RectangleF rect, float radius)
+        {
+            var path = new GraphicsPath();
+            float d = radius * 2.0f;
+            if (d > rect.Width) d = rect.Width;
+            if (d > rect.Height) d = rect.Height;
+
+            path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+            path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+            path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+            path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
         private void ReleaseNativeSurface()
         {
             if (_managedGraphics != null)
@@ -1556,6 +1903,7 @@ namespace GlobalBroadcastAutomation.Phase0
             }
             _dibBits = IntPtr.Zero;
         }
+
 
         protected override void Dispose(bool disposing)
         {

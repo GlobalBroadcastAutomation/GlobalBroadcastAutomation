@@ -2453,7 +2453,10 @@ namespace GlobalBroadcastAutomation.Phase0
         public string LastError { get; private set; }
         public bool IsFaulted { get; private set; }
         public int TotalRenderErrors { get; private set; }
-        public bool IsLoaded { get { return Document != null; } }
+        public bool IsCustomRenderSlot { get; set; }
+        public float CustomBaseWidth { get; set; }
+        public float CustomBaseHeight { get; set; }
+        public bool IsLoaded { get { return Document != null || IsCustomRenderSlot; } }
 
         public void Unload()
         {
@@ -2568,8 +2571,8 @@ namespace GlobalBroadcastAutomation.Phase0
 
             ScalePercent = ValidateScalePercent(ScalePercent);
             float scale = ScalePercent / 100.0f;
-            float stageW = Document != null ? Math.Max(1.0f, Document.StageBounds.Width) : 200.0f;
-            float stageH = Document != null ? Math.Max(1.0f, Document.StageBounds.Height) : 100.0f;
+            float stageW = CustomBaseWidth > 0 ? CustomBaseWidth : (Document != null ? Math.Max(1.0f, Document.StageBounds.Width) : 200.0f);
+            float stageH = CustomBaseHeight > 0 ? CustomBaseHeight : (Document != null ? Math.Max(1.0f, Document.StageBounds.Height) : 100.0f);
             float maxAllowedW = canvasWidth * (MaxScalePercent / 100.0f);
             float maxAllowedH = canvasHeight * (MaxScalePercent / 100.0f);
             float drawW = Math.Max(1.0f, Math.Min(maxAllowedW, stageW * scale));
