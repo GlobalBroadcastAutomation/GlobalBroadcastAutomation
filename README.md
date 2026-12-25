@@ -10,6 +10,18 @@ Small cable operators often need to keep a channel running on an existing PC whi
 
 *Captured from the beta using synthetic media. The display selectors appear blank in this window capture.*
 
+## Why this project matters
+
+This project began with a practical problem: recurring commercial broadcast software costs can be difficult for small cable TV operators to afford, particularly in developing countries.
+
+Our mission is to make broadcast automation free, accessible and maintainable while helping operators make better use of existing hardware.
+
+Developed independently before its public release, GlobalBroadcastAutomation is now open source under the MIT License.
+
+Additional development resources, including AI-assisted coding and security review, would help accelerate improvements in playback reliability, advertisement scheduling, older hardware compatibility, automated testing and installation.
+
+The project is currently an early beta, and we welcome community contributions and feedback from broadcast operators.
+
 ## Before you start
 
 Use this unsigned beta for off-air evaluation. Keep a fallback player ready. The package contains the Windows application, its runtime configuration and a start guide. Install VLC separately.
