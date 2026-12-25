@@ -32,7 +32,7 @@ namespace GlobalBroadcastAutomation.Phase0
             {
                 try
                 {
-                    _logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlobalBroadcastingUnit", "logs");
+                    _logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlobalBroadcastAutomationBeta", "logs");
                     if (!Directory.Exists(_logDir))
                     {
                         Directory.CreateDirectory(_logDir);

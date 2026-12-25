@@ -1,6 +1,9 @@
 using System;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyInformationalVersion("1.0.1-beta")]
+
 namespace GlobalBroadcastAutomation.Phase0
 {
     internal static class Program
@@ -8,6 +11,7 @@ namespace GlobalBroadcastAutomation.Phase0
         [STAThread]
         private static void Main(string[] args)
         {
+            Logger.Initialize();
             if (args != null && args.Length >= 2 && string.Equals(args[0], "--watchdog-worker", StringComparison.OrdinalIgnoreCase))
             {
                 int ppid;
@@ -18,7 +22,6 @@ namespace GlobalBroadcastAutomation.Phase0
                 }
             }
 
-            Logger.Initialize();
 
             Application.ThreadException += (s, e) =>
             {
@@ -42,21 +45,12 @@ namespace GlobalBroadcastAutomation.Phase0
                 }
             }
 
+            PlayoutConfiguration.IsTestRun = autoTest;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
             try
             {
-                // Hardware License Check (Offline Anti-Piracy Protection)
-                if (!autoTest && !HardwareLicenseManager.IsLicensed())
-                {
-                    if (!HardwareLicenseManager.PromptActivationDialog())
-                    {
-                        // User cancelled activation or closed window
-                        return;
-                    }
-                }
-
                 Application.Run(new MainForm(autoTest));
             }
             catch (Exception ex)

@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using System;
 using System.Globalization;
 using System.Collections.Generic;
@@ -424,7 +424,7 @@ namespace GlobalBroadcastAutomation.Phase0
         private Label _lblOnAir;
         private Label _lblClock;
         private Label _lblPerfMetrics;
-        private Label _lblTopLicense;
+        private Label _lblVersion;
         private Action _layoutTopRightHeader;
 
         // Section 1: Media
@@ -504,12 +504,7 @@ namespace GlobalBroadcastAutomation.Phase0
         private Label _lblNowPlayingStatus;
         private bool _hasTriggeredUpNextForCurrentTrack;
         private Label _lblStatusStrip;
-        private Label _lblRemoteUrl;
-        private Button _btnUnlockRemote;
-        private Button _btnCopyRemote;
-        private Button _btnOpenRemote;
-        private Button _btnChangePassword;
-        private Label _lblSection4License;
+
         private class CollapsibleSectionInfo
         {
             public GroupBox Box;
@@ -531,9 +526,7 @@ namespace GlobalBroadcastAutomation.Phase0
         private GroupBox _grpAdsRef;
         private GroupBox _grpSection4Ref;
 
-        private bool _isRemoteUrlUnlocked = false;
         private Button _btnToggleAutoStartup;
-        private WebRemoteServer _webRemoteServer;
         private string _lastAlertMessage = string.Empty;
         private double _latestCpuPercent = 0.0;
         private double _latestWorkingSetMb = 0.0;
@@ -2169,7 +2162,7 @@ namespace GlobalBroadcastAutomation.Phase0
                 {
                     if (key != null)
                     {
-                        object val = key.GetValue("GlobalBroadcastAutomation");
+                        object val = key.GetValue("GlobalBroadcastAutomationBeta");
                         return val != null;
                     }
                 }
@@ -2188,12 +2181,12 @@ namespace GlobalBroadcastAutomation.Phase0
                     {
                         if (enable)
                         {
-                            key.SetValue("GlobalBroadcastAutomation", "\"" + Application.ExecutablePath + "\"");
+                            key.SetValue("GlobalBroadcastAutomationBeta", "\"" + Application.ExecutablePath + "\"");
                             Logger.Info("SYSTEM", "Enabled automatic startup with Windows in registry HKCU\\...\\Run");
                         }
                         else
                         {
-                            key.DeleteValue("GlobalBroadcastAutomation", false);
+                            key.DeleteValue("GlobalBroadcastAutomationBeta", false);
                             Logger.Info("SYSTEM", "Disabled automatic startup with Windows in registry");
                         }
                     }
@@ -2410,34 +2403,28 @@ namespace GlobalBroadcastAutomation.Phase0
                 Location = new Point(845, 12)
             };
 
-            _lblTopLicense = new Label
+            _lblVersion = new Label
             {
-                Text = "🛡️ License: Checking...",
+                Text = "v1.0.1-beta",
                 ForeColor = Gruvbox.SuccessStatus,
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
                 AutoSize = true,
                 Location = new Point(480, 16),
-                Cursor = Cursors.Hand
+                Cursor = Cursors.Default
             };
-            _lblTopLicense.Click += (s, e) =>
-            {
-                HardwareLicenseManager.PromptActivationDialog(this);
-                UpdateLicenseBadgeState();
-            };
-            if (_toolTip != null) _toolTip.SetToolTip(_lblTopLicense, "Click to view or renew Hardware Playout License");
 
             Action layoutTopRight = () =>
             {
-                if (headerPanel == null || _lblClock == null || _lblTopLicense == null) return;
+                if (headerPanel == null || _lblClock == null || _lblVersion == null) return;
                 int clockX = headerPanel.ClientSize.Width - _lblClock.PreferredWidth - 18;
                 _lblClock.Location = new Point(Math.Max(520, clockX), 12);
 
-                int licX = _lblClock.Left - _lblTopLicense.PreferredWidth - 24;
-                _lblTopLicense.Location = new Point(Math.Max(360, licX), 16);
+                int licX = _lblClock.Left - _lblVersion.PreferredWidth - 24;
+                _lblVersion.Location = new Point(Math.Max(360, licX), 16);
 
                 if (_lblPerfMetrics != null && _lblPerfMetrics.Visible)
                 {
-                    int perfX = _lblTopLicense.Left - _lblPerfMetrics.PreferredWidth - 24;
+                    int perfX = _lblVersion.Left - _lblPerfMetrics.PreferredWidth - 24;
                     _lblPerfMetrics.Location = new Point(Math.Max(200, perfX), 16);
                 }
             };
@@ -2448,7 +2435,7 @@ namespace GlobalBroadcastAutomation.Phase0
             headerPanel.Controls.Add(_lblOnAirTitle);
             headerPanel.Controls.Add(lblAppName);
             headerPanel.Controls.Add(_lblPerfMetrics);
-            headerPanel.Controls.Add(_lblTopLicense);
+            headerPanel.Controls.Add(_lblVersion);
             headerPanel.Controls.Add(_lblClock);
 
             // 2. Main scrollable container
@@ -3582,72 +3569,11 @@ namespace GlobalBroadcastAutomation.Phase0
             });
 
             // =========================================================================
-            // Section 4: System Status, As-Run Proof-of-Play & Web Remote Controller
+            // Section 4: System Status, As-Run Proof-of-Play
             // =========================================================================
-            var grpSection4 = CreateGroupBox("As-Run Proof Logs & Remote Web Automation", 10, y, 1020, 74, Gruvbox.Border, 4, "As-Run Proof Logs & Remote Web Automation");
+            var grpSection4 = CreateGroupBox("As-Run Logs & Startup", 10, y, 1020, 74, Gruvbox.Border, 4, "As-Run Logs & Startup");
             _grpSection4Ref = grpSection4;
             y += 82;
-
-            _btnUnlockRemote = CreateButton(" Unlock URL", 16, 32, 115, 28, (s, e) =>
-            {
-                if (_isRemoteUrlUnlocked)
-                {
-                    _isRemoteUrlUnlocked = false;
-                    UpdateRemoteLockUI();
-                }
-                else
-                {
-                    PromptRemoteUnlock();
-                }
-            });
-            _btnUnlockRemote.Image = AppIcons.Unlock;
-            _btnUnlockRemote.TextImageRelation = TextImageRelation.ImageBeforeText;
-
-            _lblRemoteUrl = new Label
-            {
-                Text = "🔒 Remote URL Protected (Click 'Unlock URL')",
-                Location = new Point(138, 36),
-                Size = new Size(205, 20),
-                ForeColor = Gruvbox.OrangeAccent,
-                Font = new Font("Consolas", 9.0f, FontStyle.Bold)
-            };
-
-            _btnCopyRemote = CreateButton("📋 Copy", 348, 32, 68, 28, (s, e) =>
-            {
-                if (!_isRemoteUrlUnlocked) { PromptRemoteUnlock(); return; }
-                try
-                {
-                    if (_webRemoteServer != null)
-                    {
-                        string u = _webRemoteServer.GetDisplayUrl();
-                        Clipboard.SetText(u);
-                        MessageBox.Show(this, "Copied Web Remote URL to clipboard:\r\n\r\n" + u, "Remote URL Copied", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                }
-                catch { }
-            });
-            _btnCopyRemote.Visible = false;
-
-            _btnOpenRemote = CreateButton("🌐 Open", 420, 32, 68, 28, (s, e) =>
-            {
-                if (!_isRemoteUrlUnlocked) { PromptRemoteUnlock(); return; }
-                try
-                {
-                    if (_webRemoteServer != null)
-                    {
-                        Process.Start(_webRemoteServer.GetDisplayUrl());
-                    }
-                }
-                catch { }
-            });
-            _btnOpenRemote.Visible = false;
-
-            _btnChangePassword = CreateButton("🔑 Pass", 492, 32, 70, 28, (s, e) =>
-            {
-                if (!_isRemoteUrlUnlocked) { PromptRemoteUnlock(); return; }
-                PromptChangePassword();
-            });
-            _btnChangePassword.Visible = false;
 
             var btnOpenProof = CreateButton(" As-Run", 568, 32, 85, 28, (s, e) =>
             {
@@ -3680,23 +3606,14 @@ namespace GlobalBroadcastAutomation.Phase0
             _btnToggleAutoStartup.TextImageRelation = TextImageRelation.ImageBeforeText;
             _btnToggleAutoStartup.ForeColor = WindowsAutoStartupHelper.IsEnabled() ? Color.FromArgb(20, 22, 23) : Gruvbox.FgMuted;
 
-            var btnManageLic = CreateButton(" License", 916, 32, 88, 28, (s, e) =>
-            {
-                HardwareLicenseManager.PromptActivationDialog(this);
-                UpdateLicenseBadgeState();
-            });
-            btnManageLic.Image = AppIcons.Key;
-            btnManageLic.TextImageRelation = TextImageRelation.ImageBeforeText;
 
             // These two text labels are removed from screen per user request (kept in memory for code safety)
             _lblStatusStrip = new Label { Visible = false };
-            _lblSection4License = new Label { Visible = false };
+
 
             grpSection4.Controls.AddRange(new Control[] {
-                _btnUnlockRemote, _lblRemoteUrl, _btnCopyRemote, _btnOpenRemote, _btnChangePassword,
-                btnOpenProof, btnOpenLogs, _btnToggleAutoStartup, btnManageLic
+                btnOpenProof, btnOpenLogs, _btnToggleAutoStartup
             });
-            UpdateRemoteLockUI();
 
             mainContainer.Controls.Add(grpVideo);
             mainContainer.Controls.Add(grpSwf);
@@ -3706,9 +3623,9 @@ namespace GlobalBroadcastAutomation.Phase0
             SetupCollapsibleSection(grpVideo, "Media Playout", 186, Gruvbox.PanelBg, Gruvbox.OrangeAccent);
             SetupCollapsibleSection(grpSwf, "Overlay", 244, Gruvbox.PanelBg, Gruvbox.OrangeAccent);
             SetupCollapsibleSection(grpAds, "Commercials Ads Playout Scheduling", 154, Gruvbox.PanelBg, Gruvbox.OrangeAccent);
-            SetupCollapsibleSection(grpSection4, "As-Run Proof Logs & Remote Web Automation", 74, Gruvbox.PanelBg, Gruvbox.OrangeAccent);
+            SetupCollapsibleSection(grpSection4, "As-Run Logs & Startup", 74, Gruvbox.PanelBg, Gruvbox.OrangeAccent);
             RelayoutSections();
-            UpdateLicenseBadgeState();
+
 
             Controls.Add(mainContainer);
             Controls.Add(headerPanel);
@@ -4145,32 +4062,6 @@ namespace GlobalBroadcastAutomation.Phase0
 
             _telemetryTimer.Start();
             _playoutTickTimer.Start();
-
-            // 9. Initialize and launch Web Remote Server (Feature #10)
-            try
-            {
-                _webRemoteServer = new WebRemoteServer(
-                    GetWebRemoteStatus,
-                    HandleWebRemoteAction,
-                    () => (_outputForm != null ? _outputForm.CaptureOutputSnapshotJpeg(640) : null),
-                    () => _config.WebRemoteUsername ?? string.Empty,
-                    () => _config.WebRemotePassword ?? Guid.NewGuid().ToString("N"),
-                    () => _config.WebRemoteAuthRequired,
-                    ChangeWebRemoteCredentials,
-                    GetWebPlaylistSnapshot,
-                    GetWebAdsPlaylistSnapshot,
-                    () => _config.MediaFolderPath,
-                    () => _config.AdsFolderPath,
-                    8080);
-                if (_webRemoteServer.Start())
-                {
-                    UpdateRemoteLockUI();
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn("WEB-REMOTE", "Could not start Web Remote Server: " + ex.Message);
-            }
 
             // 10. Launch 24/7 Watchdog Guardian (Feature #14)
             if (!_autoTestMode)
@@ -4922,6 +4813,7 @@ namespace GlobalBroadcastAutomation.Phase0
                 else if (_autoTestTicks == 5)
                 {
                     CaptureLiveScreenshot();
+                    Logger.Info("AUTO-TEST", "Playback time ms: " + _videoEngine.GetTimeMs());
                 }
                 else if (_autoTestTicks >= 8)
                 {
@@ -4938,14 +4830,13 @@ namespace GlobalBroadcastAutomation.Phase0
         {
             try
             {
-                Rectangle bounds = Screen.PrimaryScreen.Bounds;
+                Rectangle bounds = new Rectangle(0, 0, Width, Height);
                 using (var bmp = new Bitmap(bounds.Width, bounds.Height))
-                using (var g = Graphics.FromImage(bmp))
                 {
-                    g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
+                    DrawToBitmap(bmp, bounds);
                     string shotPath = Path.Combine(Logger.LogDirectory, "phase0_live_capture.png");
                     bmp.Save(shotPath, System.Drawing.Imaging.ImageFormat.Png);
-                    Logger.Info("AUTO-TEST", "Captured live broadcast + SWF overlay screenshot: " + shotPath);
+                    Logger.Info("AUTO-TEST", "Captured control window screenshot: " + shotPath);
                 }
             }
             catch (Exception ex)
@@ -5001,885 +4892,6 @@ namespace GlobalBroadcastAutomation.Phase0
             }
         }
 
-                private void UpdateRemoteLockUI()
-        {
-            if (_btnUnlockRemote == null || _lblRemoteUrl == null) return;
-
-            if (_isRemoteUrlUnlocked)
-            {
-                _btnUnlockRemote.Image = AppIcons.Unlock;
-                _btnUnlockRemote.TextImageRelation = TextImageRelation.ImageBeforeText;
-                _btnUnlockRemote.Text = " Lock URL";
-                _btnUnlockRemote.Size = new Size(115, 28);
-                _btnUnlockRemote.BackColor = Gruvbox.Bg3;
-                _btnUnlockRemote.ForeColor = Gruvbox.Fg0;
-
-                _lblRemoteUrl.Location = new Point(135, 40);
-                _lblRemoteUrl.Size = new Size(210, 20);
-                _lblRemoteUrl.Text = (_webRemoteServer != null ? _webRemoteServer.GetDisplayUrl() : string.Empty);
-                _lblRemoteUrl.ForeColor = Gruvbox.Aqua;
-
-                if (_btnCopyRemote != null)
-                {
-                    _btnCopyRemote.Location = new Point(350, 36);
-                    _btnCopyRemote.Size = new Size(68, 28);
-                    _btnCopyRemote.Text = "📋 Copy";
-                    _btnCopyRemote.Visible = true;
-                    _btnCopyRemote.Enabled = true;
-                }
-
-                if (_btnOpenRemote != null)
-                {
-                    _btnOpenRemote.Location = new Point(424, 36);
-                    _btnOpenRemote.Size = new Size(68, 28);
-                    _btnOpenRemote.Text = "🌐 Open";
-                    _btnOpenRemote.Visible = true;
-                    _btnOpenRemote.Enabled = true;
-                }
-
-                if (_btnChangePassword != null)
-                {
-                    _btnChangePassword.Location = new Point(498, 36);
-                    _btnChangePassword.Size = new Size(72, 28);
-                    _btnChangePassword.Text = "🔑 Pass";
-                    _btnChangePassword.Visible = true;
-                    _btnChangePassword.Enabled = true;
-                }
-            }
-            else
-            {
-                _btnUnlockRemote.Image = AppIcons.Unlock;
-                _btnUnlockRemote.TextImageRelation = TextImageRelation.ImageBeforeText;
-                _btnUnlockRemote.Text = " Unlock URL";
-                _btnUnlockRemote.Size = new Size(115, 28);
-                _btnUnlockRemote.BackColor = Gruvbox.Bg3;
-                _btnUnlockRemote.ForeColor = Gruvbox.Fg0;
-
-                _lblRemoteUrl.Location = new Point(135, 40);
-                _lblRemoteUrl.Size = new Size(420, 20);
-                _lblRemoteUrl.Text = "🔒 Remote URL Protected (Click 'Unlock URL')";
-                _lblRemoteUrl.ForeColor = Gruvbox.Orange;
-
-                if (_btnCopyRemote != null) { _btnCopyRemote.Visible = false; _btnCopyRemote.Enabled = false; }
-                if (_btnOpenRemote != null) { _btnOpenRemote.Visible = false; _btnOpenRemote.Enabled = false; }
-                if (_btnChangePassword != null) { _btnChangePassword.Visible = false; _btnChangePassword.Enabled = false; }
-                        }
-        }
-
-                private void UpdateLicenseBadgeState()
-        {
-            var lic = HardwareLicenseManager.GetCurrentLicenseStatus();
-            string topText;
-            Color topColor;
-            string sec4Text;
-
-            if (lic.IsValid)
-            {
-                if (lic.IsLifetime)
-                {
-                    topText = "🛡️ License: Lifetime Active";
-                    topColor = Gruvbox.Green;
-                    sec4Text = string.Format("🛡️ ID: {0} (Lifetime Active)", HardwareLicenseManager.GetMachineId());
-                }
-                else if (lic.ExpiryDateUtc.HasValue)
-                {
-                    TimeSpan rem = lic.ExpiryDateUtc.Value - DateTime.UtcNow;
-                    int days = Math.Max(0, (int)rem.TotalDays);
-                    string durStr = days >= 365 
-                        ? string.Format("{0:0.#} Years Left", (double)days / 365.25)
-                        : (days >= 30 ? string.Format("{0:0.#} Months Left", (double)days / 30.0) : string.Format("{0} Days Left", days));
-                    
-                    topText = string.Format("🛡️ License: {0} (Exp: {1:yyyy-MM-dd})", durStr, lic.ExpiryDateUtc.Value);
-                    topColor = (days < 14) ? Gruvbox.Orange : Gruvbox.Green;
-                    sec4Text = string.Format("🛡️ ID: {0} ({1})", HardwareLicenseManager.GetMachineId(), durStr);
-                }
-                else
-                {
-                    topText = "🛡️ License: Lifetime Active";
-                    topColor = Gruvbox.Green;
-                    sec4Text = string.Format("🛡️ ID: {0} (Lifetime Active)", HardwareLicenseManager.GetMachineId());
-                }
-            }
-            else
-            {
-                topText = "🛡️ License: Unlicensed / Expired";
-                topColor = Gruvbox.Red;
-                sec4Text = string.Format("🛡️ ID: {0} (Unlicensed)", HardwareLicenseManager.GetMachineId());
-            }
-
-            if (_lblTopLicense != null)
-            {
-                _lblTopLicense.Text = topText;
-                _lblTopLicense.ForeColor = topColor;
-                if (_layoutTopRightHeader != null) _layoutTopRightHeader();
-            }
-            if (_lblSection4License != null)
-            {
-                _lblSection4License.Text = sec4Text;
-                _lblSection4License.ForeColor = lic.IsValid ? Gruvbox.Green : Gruvbox.Red;
-            }
-        }
-
-        private void PromptChangePassword()
-        {
-            using (var dlg = new Form())
-            {
-                dlg.Text = "Change Web Remote Credentials";
-                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
-                dlg.MaximizeBox = false;
-                dlg.MinimizeBox = false;
-                dlg.StartPosition = FormStartPosition.CenterParent;
-                dlg.ClientSize = new Size(380, 240);
-                dlg.BackColor = Color.FromArgb(22, 27, 34);
-                dlg.ForeColor = Color.FromArgb(201, 209, 217);
-                dlg.Font = new Font("Segoe UI", 9f);
-
-                var lblHeader = new Label
-                {
-                    Text = "🔑 Update Web Remote Administrator Credentials:",
-                    Location = new Point(20, 15),
-                    Size = new Size(340, 25),
-                    ForeColor = Color.FromArgb(88, 166, 255),
-                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
-                };
-
-                var lblCurPass = new Label { Text = "Current Pass:", Location = new Point(20, 48), Size = new Size(95, 20) };
-                var txtCurPass = new TextBox { Location = new Point(125, 45), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true };
-
-                var lblUser = new Label { Text = "New Username:", Location = new Point(20, 82), Size = new Size(95, 20) };
-                var txtUser = new TextBox { Location = new Point(125, 79), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Text = _config != null ? (_config.WebRemoteUsername ?? string.Empty) : string.Empty };
-
-                var lblPass = new Label { Text = "New Password:", Location = new Point(20, 116), Size = new Size(95, 20) };
-                var txtPass = new TextBox { Location = new Point(125, 113), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true };
-
-                var lblConfirm = new Label { Text = "Confirm Pass:", Location = new Point(20, 150), Size = new Size(95, 20) };
-                var txtConfirm = new TextBox { Location = new Point(125, 147), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true };
-
-                var btnSave = new Button
-                {
-                    Text = "💾 Save Password",
-                    Location = new Point(125, 190),
-                    Size = new Size(130, 32),
-                    BackColor = Color.FromArgb(35, 134, 54),
-                    ForeColor = Color.White,
-                    FlatStyle = FlatStyle.Flat,
-                    DialogResult = DialogResult.OK
-                };
-                btnSave.FlatAppearance.BorderSize = 0;
-
-                var btnCancel = new Button
-                {
-                    Text = "Cancel",
-                    Location = new Point(265, 190),
-                    Size = new Size(85, 32),
-                    BackColor = Color.FromArgb(48, 54, 61),
-                    ForeColor = Color.White,
-                    FlatStyle = FlatStyle.Flat,
-                    DialogResult = DialogResult.Cancel
-                };
-                btnCancel.FlatAppearance.BorderSize = 0;
-
-                dlg.Controls.AddRange(new Control[] { lblHeader, lblCurPass, txtCurPass, lblUser, txtUser, lblPass, txtPass, lblConfirm, txtConfirm, btnSave, btnCancel });
-                dlg.AcceptButton = btnSave;
-                dlg.CancelButton = btnCancel;
-
-                if (dlg.ShowDialog(this) == DialogResult.OK)
-                {
-                    string expPass = _config != null ? (_config.WebRemotePassword ?? Guid.NewGuid().ToString("N")) : Guid.NewGuid().ToString("N");
-                    if (!string.Equals(txtCurPass.Text, expPass, StringComparison.Ordinal))
-                    {
-                        MessageBox.Show(this, "Current password is incorrect. Credentials not changed.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        return;
-                    }
-
-                    if (string.IsNullOrEmpty(txtPass.Text))
-                    {
-                        MessageBox.Show(this, "New password cannot be empty.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        return;
-                    }
-
-                    if (!string.Equals(txtPass.Text, txtConfirm.Text, StringComparison.Ordinal))
-                    {
-                        MessageBox.Show(this, "New password and Confirm Password do not match.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                        return;
-                    }
-
-                    ChangeWebRemoteCredentials(txtUser.Text.Trim(), txtPass.Text);
-                    MessageBox.Show(this, "Web Remote credentials changed and saved successfully!", "Credentials Saved", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-            }
-        }
-
-                private List<WebPlaylistItem> GetWebAdsPlaylistSnapshot()
-        {
-            var result = new List<WebPlaylistItem>();
-            if (_adsController == null) return result;
-            var list = _adsController.GetPlaylistSnapshot();
-            int cur = _adsController.CurrentIndex;
-            for (int i = 0; i < list.Count; i++)
-            {
-                string p = list[i];
-                double mb = 0.0;
-                try { if (File.Exists(p)) mb = Math.Round(new FileInfo(p).Length / (1024.0 * 1024.0), 1); } catch { }
-                result.Add(new WebPlaylistItem
-                {
-                    Index = i,
-                    Name = Path.GetFileName(p),
-                    IsPlaying = (_isAdBreakActive && i == cur),
-                    SizeMb = mb
-                });
-            }
-            return result;
-        }
-
-        private List<WebPlaylistItem> GetWebPlaylistSnapshot()
-        {
-            var result = new List<WebPlaylistItem>();
-            if (_mediaController == null) return result;
-            var list = _mediaController.GetPlaylistSnapshot();
-            int cur = _mediaController.CurrentIndex;
-            for (int i = 0; i < list.Count; i++)
-            {
-                string p = list[i];
-                double mb = 0.0;
-                try { if (File.Exists(p)) mb = Math.Round(new FileInfo(p).Length / (1024.0 * 1024.0), 1); } catch { }
-                result.Add(new WebPlaylistItem
-                {
-                    Index = i,
-                    Name = Path.GetFileName(p),
-                    IsPlaying = (i == cur),
-                    SizeMb = mb
-                });
-            }
-            return result;
-        }
-
-        private void ChangeWebRemoteCredentials(string newUser, string newPass)
-        {
-            if (InvokeRequired)
-            {
-                try { Invoke(new Action<string, string>(ChangeWebRemoteCredentials), newUser, newPass); } catch { }
-                return;
-            }
-
-            if (!string.IsNullOrEmpty(newUser))
-            {
-                _config.WebRemoteUsername = newUser.Trim();
-            }
-            if (!string.IsNullOrEmpty(newPass))
-            {
-                _config.WebRemotePassword = newPass;
-            }
-            _config.Save();
-            Logger.Info("WEB-REMOTE", "Credentials updated and persisted to configuration successfully.");
-        }
-
-        private void PromptRemoteUnlock()
-        {
-            using (var dlg = new Form())
-            {
-                dlg.Text = "Web Remote URL Security";
-                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
-                dlg.MaximizeBox = false;
-                dlg.MinimizeBox = false;
-                dlg.StartPosition = FormStartPosition.CenterParent;
-                dlg.ClientSize = new Size(360, 190);
-                dlg.BackColor = Color.FromArgb(22, 27, 34);
-                dlg.ForeColor = Color.FromArgb(201, 209, 217);
-                dlg.Font = new Font("Segoe UI", 9f);
-
-                var lblHeader = new Label
-                {
-                    Text = "🔒 Enter credentials to unlock and view the Web Remote URL:",
-                    Location = new Point(20, 15),
-                    Size = new Size(320, 32),
-                    ForeColor = Color.FromArgb(88, 166, 255),
-                    Font = new Font("Segoe UI", 9f, FontStyle.Bold)
-                };
-
-                var lblUser = new Label { Text = "Username:", Location = new Point(20, 56), Size = new Size(80, 20) };
-                var txtUser = new TextBox { Location = new Point(105, 53), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
-
-                var lblPass = new Label { Text = "Password:", Location = new Point(20, 92), Size = new Size(80, 20) };
-                var txtPass = new TextBox { Location = new Point(105, 89), Size = new Size(225, 24), BackColor = Color.FromArgb(13, 17, 23), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true };
-
-                var btnOk = new Button
-                {
-                    Text = "Unlock URL",
-                    Location = new Point(135, 135),
-                    Size = new Size(100, 32),
-                    BackColor = Color.FromArgb(35, 134, 54),
-                    ForeColor = Color.White,
-                    FlatStyle = FlatStyle.Flat,
-                    DialogResult = DialogResult.OK
-                };
-                btnOk.FlatAppearance.BorderSize = 0;
-
-                var btnCancel = new Button
-                {
-                    Text = "Cancel",
-                    Location = new Point(245, 135),
-                    Size = new Size(85, 32),
-                    BackColor = Color.FromArgb(48, 54, 61),
-                    ForeColor = Color.White,
-                    FlatStyle = FlatStyle.Flat,
-                    DialogResult = DialogResult.Cancel
-                };
-                btnCancel.FlatAppearance.BorderSize = 0;
-
-                dlg.Controls.AddRange(new Control[] { lblHeader, lblUser, txtUser, lblPass, txtPass, btnOk, btnCancel });
-                dlg.AcceptButton = btnOk;
-                dlg.CancelButton = btnCancel;
-
-                if (dlg.ShowDialog(this) == DialogResult.OK)
-                {
-                    string expUser = _config != null ? (_config.WebRemoteUsername ?? string.Empty) : string.Empty;
-                    string expPass = _config != null ? (_config.WebRemotePassword ?? Guid.NewGuid().ToString("N")) : Guid.NewGuid().ToString("N");
-
-                    if (string.Equals(txtUser.Text.Trim(), expUser, StringComparison.Ordinal) &&
-                        string.Equals(txtPass.Text, expPass, StringComparison.Ordinal))
-                    {
-                        _isRemoteUrlUnlocked = true;
-                        UpdateRemoteLockUI();
-                    }
-                    else
-                    {
-                        MessageBox.Show(this, "Incorrect administrator username or password.\nWeb Remote URL remains locked.", "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    }
-                }
-            }
-        }
-
-        private WebRemoteStatus GetWebRemoteStatus()
-        {
-            var s = new WebRemoteStatus();
-            try
-            {
-                s.IsPlaying = _videoEngine != null && _videoEngine.IsPlaying;
-                s.CurrentMediaTitle = (_videoEngine != null && !string.IsNullOrEmpty(_videoEngine.CurrentFilePath))
-                    ? Path.GetFileName(_videoEngine.CurrentFilePath)
-                    : (_mediaController != null ? Path.GetFileName(_mediaController.CurrentFilePath) : "No Media");
-                s.MediaElapsedMs = _videoEngine != null ? _videoEngine.GetTimeMs() : 0;
-                s.MediaTotalMs = _videoEngine != null ? _videoEngine.GetLengthMs() : 0;
-                s.MediaVolume = _videoEngine != null ? _videoEngine.Volume : _config.MediaVolumePercent;
-                s.ShuffleEnabled = _config.MediaShuffleEnabled;
-
-                s.IsAdBreakActive = _isAdBreakActive;
-                s.CurrentAdTitle = (_adVideoEngine != null && !string.IsNullOrEmpty(_adVideoEngine.CurrentFilePath))
-                    ? Path.GetFileName(_adVideoEngine.CurrentFilePath)
-                    : (_adsController != null ? Path.GetFileName(_adsController.CurrentFilePath) : "");
-                s.AdElapsedMs = _adVideoEngine != null ? _adVideoEngine.GetTimeMs() : 0;
-                s.AdTotalMs = _adVideoEngine != null ? _adVideoEngine.GetLengthMs() : 0;
-                s.AdVolume = _adVideoEngine != null ? _adVideoEngine.Volume : _config.AdsVolumePercent;
-
-                s.LogoEnabled = _logoSlot != null && _logoSlot.Enabled;
-                s.TickerEnabled = _tickerSlot != null && _tickerSlot.Enabled;
-                s.GraphicEnabled = _graphicSlot != null && _graphicSlot.Enabled;
-                s.NowPlayingEnabled = _config.NowPlayingEnabled;
-                s.NowPlayingInterval = _config.NowPlayingIntervalMinutes;
-                s.NowPlayingDuration = _config.NowPlayingDurationSeconds;
-                s.NowPlayingTextPercent = _config.NowPlayingTextPercent;
-
-                s.AdsEnabled = _config.AdsEnabled;
-                s.VideoAspectIndex = _config.VideoAspectIndex;
-
-                s.MediaActiveText = _lblMediaStatus != null ? _lblMediaStatus.Text : "";
-                s.AdsActiveText = _lblAdCurrentInfo != null ? _lblAdCurrentInfo.Text : "";
-                s.LogoActiveText = (_logoBinding != null && _logoBinding.LblStatus != null) ? _logoBinding.LblStatus.Text : "";
-                s.TickerActiveText = (_tickerBinding != null && _tickerBinding.LblStatus != null) ? _tickerBinding.LblStatus.Text : "";
-                s.GraphicActiveText = (_graphicBinding != null && _graphicBinding.LblStatus != null) ? _graphicBinding.LblStatus.Text : "";
-
-                s.AutoBreaksEnabled = _chkAutoBreaks != null && _chkAutoBreaks.Checked;
-                s.AutoBreaksInterval = _numIntervalMin != null ? (int)_numIntervalMin.Value : _config.AdsIntervalMinutes;
-                s.AdsPerBreak = _numAdsPerBreak != null ? (int)_numAdsPerBreak.Value : _config.AdsPerBreak;
-                s.AdsTimerRunning = _isTimerRunning;
-                s.AdsCountdownText = _lblCountdown != null ? _lblCountdown.Text : "";
-                s.AdsTimerStateText = _lblTimerState != null ? _lblTimerState.Text : "";
-                s.AutoLaunchEnabled = WindowsAutoStartupHelper.IsEnabled();
-
-                var licInfo = HardwareLicenseManager.GetCurrentLicenseStatus();
-                s.MachineId = HardwareLicenseManager.GetMachineId();
-                s.IsLicensed = licInfo.IsValid;
-                s.LicenseStatusText = licInfo.StatusMessage;
-
-                s.DisplayIndex = _cmbDisplays != null ? _cmbDisplays.SelectedIndex : _config.OutputDisplayIndex;
-                s.DisplayCount = Screen.AllScreens.Length;
-                s.CurrentDisplayInfo = string.Format("Display {0} ({1})", s.DisplayIndex + 1, s.DisplayIndex == 0 ? "Primary" : "HDMI");
-                s.FullscreenHdmi = _chkFullscreen != null ? _chkFullscreen.Checked : _config.FullscreenHdmi;
-                s.CanvasResolutionIndex = _cmbOutputResolution != null ? _cmbOutputResolution.SelectedIndex : _config.CanvasResolutionIndex;
-
-                s.CpuPercent = (float)_latestCpuPercent;
-                s.RamMb = (float)_latestWorkingSetMb;
-                s.OnAirStatus = _isAdBreakActive ? "AD BREAK ACTIVE" : (s.IsPlaying ? "ON AIR (PLAYING)" : "PAUSED");
-                s.LastAlert = _lastAlertMessage;
-            }
-            catch { }
-            return s;
-        }
-
-        private void HandleWebRemoteAction(string cmd, string val)
-        {
-            if (IsDisposed || !IsHandleCreated) return;
-            if (InvokeRequired)
-            {
-                try { Invoke(new Action<string, string>(HandleWebRemoteAction), cmd, val); } catch { }
-                return;
-            }
-
-            try
-            {
-                switch ((cmd ?? "").ToLowerInvariant())
-                {
-                    case "play_pause":
-                        if (_isAdBreakActive)
-                        {
-                            if (_btnAdPlayPause != null) _btnAdPlayPause.PerformClick();
-                        }
-                        else
-                        {
-                            if (_btnPlayPause != null) _btnPlayPause.PerformClick();
-                        }
-                        break;
-
-                    case "next":
-                        if (_isAdBreakActive)
-                        {
-                            if (_btnAdNext != null) _btnAdNext.PerformClick();
-                        }
-                        else
-                        {
-                            if (_btnNext != null) _btnNext.PerformClick();
-                        }
-                        break;
-
-                    case "prev":
-                        if (_isAdBreakActive)
-                        {
-                            if (_btnAdPrev != null) _btnAdPrev.PerformClick();
-                        }
-                        else
-                        {
-                            if (_btnPrevious != null) _btnPrevious.PerformClick();
-                        }
-                        break;
-
-                    case "set_volume":
-                        int v;
-                        if (int.TryParse(val, out v))
-                        {
-                            v = Math.Max(0, Math.Min(100, v));
-                            if (_trackVolume != null) _trackVolume.Value = v;
-                            _config.MediaVolumePercent = v;
-                            if (_videoEngine != null && !_isAdBreakActive) _videoEngine.Volume = v;
-                            if (_lblVolumePercent != null) _lblVolumePercent.Text = v + "%";
-                            SaveCurrentStateDebounced();
-                        }
-                        break;
-
-                    case "set_ad_volume":
-                        int av;
-                        if (int.TryParse(val, out av))
-                        {
-                            av = Math.Max(0, Math.Min(100, av));
-                            if (_trackAdVolume != null) _trackAdVolume.Value = av;
-                            _config.AdsVolumePercent = av;
-                            if (_adVideoEngine != null && _isAdBreakActive) _adVideoEngine.Volume = av;
-                            if (_lblAdVolumePercent != null) _lblAdVolumePercent.Text = av + "%";
-                            SaveCurrentStateDebounced();
-                        }
-                        break;
-
-                    case "toggle_shuffle":
-                        if (_chkMediaShuffle != null)
-                        {
-                            _chkMediaShuffle.Checked = !_chkMediaShuffle.Checked;
-                        }
-                        break;
-
-                    case "trigger_ad":
-                        StartAdBreak(1);
-                        break;
-
-                    case "stop_ad":
-                        StopAdAction();
-                        break;
-
-                    case "toggle_logo":
-                        if (_logoSlot != null)
-                        {
-                            _logoSlot.Enabled = !_logoSlot.Enabled;
-                            SyncAllSlotControlsFromState();
-                            SaveCurrentStateDebounced();
-                        }
-                        break;
-
-                    case "toggle_ticker":
-                        if (_tickerSlot != null)
-                        {
-                            _tickerSlot.Enabled = !_tickerSlot.Enabled;
-                            SyncAllSlotControlsFromState();
-                            SaveCurrentStateDebounced();
-                        }
-                        break;
-
-                    case "toggle_graphic":
-                        if (_graphicSlot != null)
-                        {
-                            _graphicSlot.Enabled = !_graphicSlot.Enabled;
-                            SyncAllSlotControlsFromState();
-                            SaveCurrentStateDebounced();
-                        }
-                        break;
-
-                    case "toggle_now_playing":
-                        if (_chkNowPlayingEnabled != null) _chkNowPlayingEnabled.Checked = !_chkNowPlayingEnabled.Checked;
-                        break;
-
-                    case "trigger_now_playing":
-                        if (_btnPreviewNowPlaying != null) _btnPreviewNowPlaying.PerformClick();
-                        break;
-
-                    case "trigger_up_next":
-                        if (_btnPreviewUpNext != null) _btnPreviewUpNext.PerformClick();
-                        break;
-
-                    case "seek_media":
-                        float f;
-                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out f))
-                        {
-                            f = Math.Max(0.0f, Math.Min(1.0f, f));
-                            _pendingResumeTimeMs = 0;
-                            _pendingResumeFilePath = null;
-                            if (_videoEngine != null) _videoEngine.SetPosition(f);
-                            UpdatePlaybackProgressUi();
-                        }
-                        break;
-
-                    case "seek_ad":
-                        float af;
-                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out af))
-                        {
-                            af = Math.Max(0.0f, Math.Min(1.0f, af));
-                            if (_adVideoEngine != null && _isAdBreakActive) _adVideoEngine.SetPosition(af);
-                            UpdateAdPlaybackProgressUi();
-                        }
-                        break;
-
-                    case "toggle_media_enabled":
-                        if (_chkAutoMedia != null)
-                        {
-                            _chkAutoMedia.Checked = !_chkAutoMedia.Checked;
-                        }
-                        break;
-
-                    case "toggle_ads_enabled":
-                        if (_chkAdsEnabled != null)
-                        {
-                            _chkAdsEnabled.Checked = !_chkAdsEnabled.Checked;
-                        }
-                        break;
-
-                    case "set_aspect":
-                        int asp;
-                        if (int.TryParse(val, out asp))
-                        {
-                            if (_cmbVideoAspect != null && asp >= 0 && asp < _cmbVideoAspect.Items.Count)
-                            {
-                                _cmbVideoAspect.SelectedIndex = asp;
-                            }
-                        }
-                        break;
-
-                    case "set_np_interval":
-                        int npInt;
-                        if (int.TryParse(val, out npInt))
-                        {
-                            if (_numNowPlayingInterval != null)
-                            {
-                                _numNowPlayingInterval.Value = Math.Max(_numNowPlayingInterval.Minimum, Math.Min(_numNowPlayingInterval.Maximum, npInt));
-                            }
-                        }
-                        break;
-
-                    case "set_np_duration":
-                        int npDur;
-                        if (int.TryParse(val, out npDur))
-                        {
-                            if (_numNowPlayingDuration != null)
-                            {
-                                _numNowPlayingDuration.Value = Math.Max(_numNowPlayingDuration.Minimum, Math.Min(_numNowPlayingDuration.Maximum, npDur));
-                            }
-                        }
-                        break;
-
-                    case "set_np_text_percent":
-                        int npPct;
-                        if (int.TryParse(val, out npPct))
-                        {
-                            if (_numNowPlayingTextPercent != null)
-                            {
-                                _numNowPlayingTextPercent.Value = Math.Max(_numNowPlayingTextPercent.Minimum, Math.Min(_numNowPlayingTextPercent.Maximum, npPct));
-                            }
-                        }
-                        break;
-
-                    case "toggle_auto_breaks":
-                        if (_chkAutoBreaks != null) _chkAutoBreaks.Checked = !_chkAutoBreaks.Checked;
-                        break;
-
-                    case "set_ad_interval":
-                        int adInt;
-                        if (int.TryParse(val, out adInt) && _numIntervalMin != null)
-                        {
-                            _numIntervalMin.Value = Math.Max(_numIntervalMin.Minimum, Math.Min(_numIntervalMin.Maximum, adInt));
-                        }
-                        break;
-
-                    case "set_ads_per_break":
-                        int apb;
-                        if (int.TryParse(val, out apb) && _numAdsPerBreak != null)
-                        {
-                            _numAdsPerBreak.Value = Math.Max(_numAdsPerBreak.Minimum, Math.Min(_numAdsPerBreak.Maximum, apb));
-                        }
-                        break;
-
-                    case "toggle_ad_timer":
-                        if (_btnStartTimer != null) _btnStartTimer.PerformClick();
-                        break;
-
-                    case "toggle_auto_launch":
-                        bool curAutostart = WindowsAutoStartupHelper.IsEnabled();
-                        bool targetAutostart = !curAutostart;
-                        WindowsAutoStartupHelper.SetEnabled(targetAutostart);
-                        _config.AutoLaunchOnStartup = targetAutostart;
-                        SaveCurrentStateDebounced();
-                        if (_btnToggleAutoStartup != null)
-                        {
-                            _btnToggleAutoStartup.Text = targetAutostart ? "🚀 Auto-Launch: ON" : "🚀 Auto-Launch: OFF";
-                            _btnToggleAutoStartup.BackColor = targetAutostart ? Color.FromArgb(20, 60, 35) : Color.FromArgb(40, 45, 60);
-                        }
-                        break;
-
-                    case "restart_app":
-                        Logger.Info("WEB-REMOTE", "Restart application requested via remote");
-                        ThreadPool.QueueUserWorkItem(_ =>
-                        {
-                            Thread.Sleep(500); // Flush HTTP 200 response to browser
-                            try
-                            {
-                                // Signal clean exit so the Watchdog supervisor doesn't spawn a conflicting 2nd instance
-                                WatchdogGuardian.SignalCleanExit();
-                            }
-                            catch { }
-
-                            try
-                            {
-                                SaveCurrentStateDebounced();
-                                if (_config != null) _config.FlushPendingSave();
-                            }
-                            catch { }
-
-                            try
-                            {
-                                GlobalTunnelManager.StopTunnel();
-                            }
-                            catch { }
-
-                            try
-                            {
-                                if (_webRemoteServer != null)
-                                {
-                                    try { _webRemoteServer.Dispose(); } catch { }
-                                    _webRemoteServer = null;
-                                }
-                            }
-                            catch { }
-
-                            Thread.Sleep(300);
-
-                            try
-                            {
-                                string currentExe = Application.ExecutablePath;
-                                string appDir = AppDomain.CurrentDomain.BaseDirectory;
-                                var psi = new ProcessStartInfo
-                                {
-                                    FileName = currentExe,
-                                    WorkingDirectory = appDir,
-                                    UseShellExecute = true
-                                };
-                                Process.Start(psi);
-                            }
-                            catch (Exception ex)
-                            {
-                                Logger.Error("RESTART", "Failed to start restarted instance: " + ex.Message);
-                            }
-
-                            Environment.Exit(0);
-                        });
-                        break;
-
-                                        case "play_ad_index":
-                        int adIdx;
-                        if (int.TryParse(val, out adIdx) && _adsController != null)
-                        {
-                            _adsController.SelectIndex(adIdx);
-                            if (!string.IsNullOrEmpty(_adsController.CurrentFilePath))
-                            {
-                                if (!_isAdBreakActive)
-                                {
-                                    StartAdBreak(1);
-                                }
-                                else
-                                {
-                                    PlayAdFileInBreak(_adsController.CurrentFilePath);
-                                }
-                            }
-                        }
-                        break;
-
-                    case "delete_ad_file":
-                        int delAdIdx;
-                        if (int.TryParse(val, out delAdIdx) && _adsController != null)
-                        {
-                            var list = _adsController.GetPlaylistSnapshot();
-                            if (delAdIdx >= 0 && delAdIdx < list.Count)
-                            {
-                                string delPath = list[delAdIdx];
-                                try
-                                {
-                                    if (File.Exists(delPath))
-                                    {
-                                        File.Delete(delPath);
-                                        _adsController.RefreshPlaylist();
-                                    }
-                                }
-                                catch (Exception ex)
-                                {
-                                    Logger.Warn("WEB-REMOTE", "Could not delete ad file: " + ex.Message);
-                                }
-                            }
-                        }
-                        break;
-
-                    case "play_media_index":
-                        int pIdx;
-                        if (int.TryParse(val, out pIdx) && _mediaController != null)
-                        {
-                            _mediaController.SelectIndex(pIdx);
-                            if (!string.IsNullOrEmpty(_mediaController.CurrentFilePath))
-                            {
-                                PlayMediaFileSafe(_mediaController.CurrentFilePath);
-                            }
-                        }
-                        break;
-
-                    case "delete_media_file":
-                        int delIdx;
-                        if (int.TryParse(val, out delIdx) && _mediaController != null)
-                        {
-                            var list = _mediaController.GetPlaylistSnapshot();
-                            if (delIdx >= 0 && delIdx < list.Count)
-                            {
-                                string delPath = list[delIdx];
-                                try
-                                {
-                                    if (File.Exists(delPath))
-                                    {
-                                        File.Delete(delPath);
-                                        _mediaController.RefreshPlaylist();
-                                    }
-                                }
-                                catch (Exception ex)
-                                {
-                                    Logger.Warn("WEB-REMOTE", "Could not delete media file: " + ex.Message);
-                                }
-                            }
-                        }
-                        break;
-
-                    case "refresh_media":
-                        if (_mediaController != null) _mediaController.RefreshPlaylist();
-                        if (_adsController != null) _adsController.RefreshPlaylist();
-                        break;
-
-                    case "toggle_fullscreen":
-                        if (_chkFullscreen != null)
-                        {
-                            _chkFullscreen.Checked = !_chkFullscreen.Checked;
-                        }
-                        break;
-
-                    case "set_display":
-                        int d;
-                        if (int.TryParse(val, out d) && _cmbDisplays != null && d >= 0 && d < _cmbDisplays.Items.Count)
-                        {
-                            _cmbDisplays.SelectedIndex = d;
-                        }
-                        break;
-
-                    case "set_resolution":
-                        int res;
-                        if (int.TryParse(val, out res) && _cmbOutputResolution != null && res >= 0 && res < _cmbOutputResolution.Items.Count)
-                        {
-                            _cmbOutputResolution.SelectedIndex = res;
-                        }
-                        break;
-
-                    case "close_app":
-                        Logger.Info("WEB-REMOTE", "Close application requested via remote");
-                        ThreadPool.QueueUserWorkItem(_ =>
-                        {
-                            Thread.Sleep(300); // Flush HTTP response to browser
-                            WatchdogGuardian.SignalCleanExit();
-                            try
-                            {
-                                if (_webRemoteServer != null)
-                                {
-                                    try { _webRemoteServer.Dispose(); } catch { }
-                                }
-                            }
-                            catch { }
-                            try
-                            {
-                                Process.GetCurrentProcess().Kill();
-                            }
-                            catch
-                            {
-                                Environment.Exit(0);
-                            }
-                        });
-                        break;
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Error("WEB-REMOTE", "Error executing action " + cmd + ": " + ex.Message);
-            }
-        }
-
-        private static string FindDefaultMp4File()
-        {
-            string preferredMp4 = string.Empty;
-            if (File.Exists(preferredMp4))
-            {
-                return preferredMp4;
-            }
-
-            string candidateDir = string.Empty;
-            if (Directory.Exists(candidateDir))
-            {
-                try
-                {
-                    foreach (string file in Directory.EnumerateFiles(candidateDir, "*.mp4"))
-                    {
-                        return file;
-                    }
-                }
-                catch { }
-            }
-            return string.Empty;
-        }
-
                 private void SetupCollapsibleSection(GroupBox box, string title, int expandedHeight, Color headerBg, Color accentColor)
         {
             var info = new CollapsibleSectionInfo
@@ -5922,11 +4934,7 @@ namespace GlobalBroadcastAutomation.Phase0
                 }
                 else
                 {
-                    if (child == _btnCopyRemote || child == _btnOpenRemote || child == _btnChangePassword)
-                    {
-                        child.Visible = _isRemoteUrlUnlocked;
-                    }
-                    else if (child == _lblStatusStrip || child == _lblSection4License)
+                    if (child == _lblStatusStrip)
                     {
                         child.Visible = false;
                     }
@@ -6088,12 +5096,6 @@ namespace GlobalBroadcastAutomation.Phase0
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             WatchdogGuardian.SignalCleanExit();
-            if (_webRemoteServer != null)
-            {
-                try { _webRemoteServer.Dispose(); } catch { }
-                _webRemoteServer = null;
-                try { GlobalTunnelManager.StopTunnel(); } catch { }
-            }
 
             _telemetryTimer.Stop();
             _playoutTickTimer.Stop();
@@ -6153,7 +5155,7 @@ namespace GlobalBroadcastAutomation.Phase0
     public static class WindowsAutoStartupHelper
     {
         private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string AppKeyName = "GlobalBroadcastAutomation";
+        private const string AppKeyName = "GlobalBroadcastAutomationBeta";
 
         public static bool IsEnabled()
         {

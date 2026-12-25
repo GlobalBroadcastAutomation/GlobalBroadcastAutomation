@@ -7,14 +7,14 @@
     <ProjectGuid>{8A2B7E41-59D1-4D8C-9F33-1A2B3C4D5E6F}</ProjectGuid>
     <OutputType>WinExe</OutputType>
     <RootNamespace>GlobalBroadcastAutomation.Phase0</RootNamespace>
-    <AssemblyName>GlobalBroadcastAutomation.Phase0</AssemblyName>
-    <TargetFrameworkVersion>v4.0</TargetFrameworkVersion>
+    <AssemblyName>GlobalBroadcastAutomation</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <PlatformTarget>AnyCPU</PlatformTarget>
-    <DebugType>pdbonly</DebugType>
+    <PlatformTarget>x64</PlatformTarget>
+    <DebugType>none</DebugType>
     <Optimize>true</Optimize>
     <OutputPath>bin\Release\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
@@ -35,8 +35,6 @@
     <Compile Include="AppIcons.cs" />
     <Compile Include="BroadcastOutputForm.cs" />
     <Compile Include="FolderPlayoutController.cs" />
-    <Compile Include="GlobalTunnelManager.cs" />
-    <Compile Include="HardwareLicenseManager.cs" />
     <Compile Include="LibVlcVideoEngine.cs" />
     <Compile Include="Logger.cs" />
     <Compile Include="MainForm.cs" />
@@ -45,7 +43,6 @@
     <Compile Include="SwfEngine.cs" />
     <Compile Include="SwfTestAssetGenerator.cs" />
     <Compile Include="WatchdogGuardian.cs" />
-    <Compile Include="WebRemoteServer.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -119,9 +119,6 @@ namespace GlobalBroadcastAutomation.Phase0
             {
                 string[] candidateDirs = new[]
                 {
-                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "libvlc"),
-                    AppDomain.CurrentDomain.BaseDirectory,
-                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "VideoLAN", "VLC"),
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "VideoLAN", "VLC")
                 };
 
@@ -137,7 +134,7 @@ namespace GlobalBroadcastAutomation.Phase0
 
                 if (string.IsNullOrEmpty(VlcDirectory))
                 {
-                    Logger.Error("VIDEO-ENGINE", "libvlc.dll was not found in Program Files or application directory.");
+                    Logger.Error("VIDEO-ENGINE", "libvlc.dll was not found in the system VLC installation.");
                     return false;
                 }
 

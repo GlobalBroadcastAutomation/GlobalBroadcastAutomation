@@ -25,7 +25,7 @@ namespace GlobalBroadcastAutomation.Phase0
             }
             catch
             {
-                dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlobalBroadcastingUnit", "TestAssets");
+                dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlobalBroadcastAutomationBeta", "TestAssets");
                 try
                 {
                     if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);

@@ -28,9 +28,6 @@ namespace GlobalBroadcastAutomation.Phase0
         public bool AutoLaunchOnStartup { get; set; }
 
         // Web Remote Authentication
-        public string WebRemoteUsername { get; set; }
-        public string WebRemotePassword { get; set; }
-        public bool WebRemoteAuthRequired { get; set; }
 
         // Logo SWF Settings
         public string LogoFolderPath { get; set; }
@@ -118,9 +115,6 @@ namespace GlobalBroadcastAutomation.Phase0
             CanvasResolutionIndex = 0; // 1080p
             VideoAspectIndex = 0; // Source / Auto
             AutoLaunchOnStartup = false;
-            WebRemoteUsername = string.Empty;
-            WebRemotePassword = Guid.NewGuid().ToString("N");
-            WebRemoteAuthRequired = true;
 
             LogoFolderPath = string.Empty;
             LogoEnabled = true;
@@ -170,12 +164,15 @@ namespace GlobalBroadcastAutomation.Phase0
             LayoutEditMode = false;
         }
 
+        internal static bool IsTestRun;
+
         public static string ConfigDirectory
         {
             get
             {
+                if (IsTestRun) return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SmokeData");
                 string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                return Path.Combine(localAppData, "GlobalBroadcastAutomation");
+                return Path.Combine(localAppData, "GlobalBroadcastAutomationBeta");
             }
         }
 
@@ -191,23 +188,6 @@ namespace GlobalBroadcastAutomation.Phase0
         {
             string primaryPath = ConfigFilePath;
             string backupPath = primaryPath + ".bak";
-            string legacyPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "playout_config.json");
-
-            // Migrate legacy configuration from base directory if present and primary does not exist
-            if (!File.Exists(primaryPath) && File.Exists(legacyPath))
-            {
-                try
-                {
-                    Directory.CreateDirectory(ConfigDirectory);
-                    File.Copy(legacyPath, primaryPath, true);
-                    Logger.Info("CONFIG", "Migrated legacy configuration from " + legacyPath + " to: " + primaryPath);
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warn("CONFIG", "Could not migrate legacy configuration: " + ex.Message);
-                }
-            }
-
             // Attempt to load from primary configuration file
             if (File.Exists(primaryPath))
             {
@@ -335,12 +315,6 @@ namespace GlobalBroadcastAutomation.Phase0
                         break;
                     case "AutoLaunchOnStartup":
                         if (bool.TryParse(val, out boolVal)) config.AutoLaunchOnStartup = boolVal;
-                        parsedFields++;
-                        break;
-                    case "WebRemoteUsername": config.WebRemoteUsername = val; parsedFields++; break;
-                    case "WebRemotePassword": config.WebRemotePassword = val; parsedFields++; break;
-                    case "WebRemoteAuthRequired":
-                        if (bool.TryParse(val, out boolVal)) config.WebRemoteAuthRequired = boolVal;
                         parsedFields++;
                         break;
                     case "VideoAspectIndex":
@@ -582,9 +556,6 @@ namespace GlobalBroadcastAutomation.Phase0
                     sb.AppendLine(string.Format("  \"CanvasResolutionIndex\": {0},", CanvasResolutionIndex));
                     sb.AppendLine(string.Format("  \"VideoAspectIndex\": {0},", VideoAspectIndex));
                     sb.AppendLine(string.Format("  \"AutoLaunchOnStartup\": {0},", AutoLaunchOnStartup.ToString().ToLowerInvariant()));
-                    sb.AppendLine(string.Format("  \"WebRemoteUsername\": \"{0}\",", EscapeJson(WebRemoteUsername)));
-                    sb.AppendLine(string.Format("  \"WebRemotePassword\": \"{0}\",", EscapeJson(WebRemotePassword)));
-                    sb.AppendLine(string.Format("  \"WebRemoteAuthRequired\": {0},", WebRemoteAuthRequired.ToString().ToLowerInvariant()));
 
                     // Logo
                     sb.AppendLine(string.Format("  \"LogoFolderPath\": \"{0}\",", EscapeJson(LogoFolderPath)));
