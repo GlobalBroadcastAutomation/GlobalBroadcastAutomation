@@ -1,6 +1,6 @@
 # GlobalBroadcastAutomation
 
-**Windows x64 · v1.0.1-beta · Local evaluation**
+**v1.0.1-beta** · Windows x64 · Portable · No activation required
 
 GlobalBroadcastAutomation turns a folder of videos into a continuous channel. Operators can manage the running order, schedule ad breaks and place graphics from one Windows control panel while a second window carries the output.
 
@@ -10,10 +10,23 @@ Small cable operators often need to keep a channel running on an existing PC whi
 
 *Captured from the beta using synthetic media. The display selectors appear blank in this window capture.*
 
+## Before you start
+
+Use this unsigned beta for off-air evaluation. Keep a fallback player ready. The package contains the Windows application, its runtime configuration and a start guide. Install VLC separately.
+
+| Requirement | Evaluation setup |
+| --- | --- |
+| Operating system | 64-bit Windows, tested on build 26300 |
+| Playback | 64-bit VLC 3 in its standard location, tested with 3.0.24 |
+| Runtime | .NET Framework 4.8 or newer recommended |
+| Storage | A writable application folder and trusted local media |
+
+No minimum CPU, RAM or GPU has been established. Windows 7 and older PCs are development targets.
+
 ## Try it off air
 
-1. Use a 64-bit Windows PC with .NET Framework 4.8 or newer. Install [64-bit VLC 3](https://www.videolan.org/vlc/) in the standard Program Files location. Leave its plugins installed.
-2. Extract the entire portable ZIP to a fresh writable folder. Run **GlobalBroadcastAutomation.exe** as a standard user. No account, key, installer or firewall change is required.
+1. Install [64-bit VLC 3](https://www.videolan.org/vlc/) with its plugins.
+2. Extract `GlobalBroadcastAutomation-v1.0.1-beta-win-x64.zip` to a fresh writable folder. Run **GlobalBroadcastAutomation.exe** as a standard user. No account, key, installer or firewall change is required.
 3. Select the output display and canvas size. Start with the speakers turned down and the broadcast feed disconnected.
 4. Use the folder button in **Media Playout** to choose a trusted local folder of short MP4 clips. Check the transition to the next clip. Use pause, previous, next, volume and shuffle as needed.
 5. Check each overlay before going on air. Generated sample graphics may appear on first run. Disable unused rows. Test the ad folder and break interval on a rehearsal playlist.
@@ -30,7 +43,7 @@ Small cable operators often need to keep a channel running on an existing PC whi
 | Monitoring and recovery | The panel shows CPU and process memory. Saved position, ad checkpoints and a watchdog are implemented. Crash recovery and long runs are unverified. |
 | Remote access | This build omits the web listener, tunnel and Android package. Use local controls. |
 
-Tested on one Windows x64 machine (build 26300) with VLC 3.0.24. No minimum CPU, RAM or GPU has been established. Older PCs and Windows 7 are development targets. Evaluate the actual codec, bitrate and display setup before relying on this beta. Keep a fallback player available.
+The smoke test covered one PC. Rehearse your actual codecs, bitrates and display setup before relying on the beta.
 
 ## Build from source
 
@@ -42,7 +55,7 @@ From the repository root in Windows PowerShell, run
 
 The script uses the installed x64 .NET Framework C# compiler and the project source list. Outputs go to `bin/Release`. The project targets .NET Framework 4.7.2 and uses WinForms, System.Drawing and native LibVLC. Install VLC separately for playback. No NuGet restore is needed.
 
-For an isolated smoke test, run ` .\bin\Release\GlobalBroadcastAutomation.exe --autotest`. This uses a separate SmokeData folder, tests a malformed overlay, captures the control window and exits. [Validation notes](docs/VALIDATION.md) describe the playlist fixture.
+For an isolated smoke test, run `.\bin\Release\GlobalBroadcastAutomation.exe --autotest`. This uses a separate SmokeData folder, tests a malformed overlay, captures the control window and exits. [Validation notes](docs/VALIDATION.md) describe the playlist fixture.
 
 ## Local data and removal
 
@@ -54,4 +67,4 @@ Start with [the roadmap](ROADMAP.md), [contributing guide](CONTRIBUTING.md), [se
 
 ## License and history
 
-License approval is pending. No open-source license has been granted yet. See [third-party notices](THIRD_PARTY_NOTICES.md). Earlier snapshots were sanitized for privacy and may be incomplete. Build the beta tip only. Historical references to installers and mobile packages describe earlier development.
+MIT is proposed, subject to confirmation of ownership and redistribution rights. No open-source license has been granted yet. See [third-party notices](THIRD_PARTY_NOTICES.md). Earlier snapshots were sanitized for privacy and may be incomplete. Build the beta tip only. Historical references to installers and mobile packages describe earlier development.
