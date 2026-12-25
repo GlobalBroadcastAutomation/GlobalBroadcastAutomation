@@ -7,4 +7,4 @@ The portable build contains the application, its runtime configuration and a sta
 - The beta draws its icons at runtime and generates sample overlays locally. No Flash runtime is distributed.
 - FFmpeg was used separately to create synthetic validation clips. Neither the tool nor the clips ship in the package.
 
-Project source ownership and the project license still require maintainer confirmation. These notices do not grant redistribution rights.
+The [MIT License](LICENSE) applies to original project material. External components retain their own terms. The [VLC source repository](https://github.com/videolan/vlc) contains both GPL and LGPL licensing information. This package does not redistribute those components.

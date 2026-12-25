@@ -67,4 +67,4 @@ Start with [the roadmap](ROADMAP.md), [contributing guide](CONTRIBUTING.md), [se
 
 ## License and history
 
-MIT is proposed, subject to confirmation of ownership and redistribution rights. No open-source license has been granted yet. See [third-party notices](THIRD_PARTY_NOTICES.md). Earlier snapshots were sanitized for privacy and may be incomplete. Build the beta tip only. Historical references to installers and mobile packages describe earlier development.
+The original project code and assets are available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md). Earlier snapshots were sanitized for privacy and may be incomplete. Build the beta tip only. Historical references to installers and mobile packages describe earlier development.
